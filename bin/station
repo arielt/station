@@ -231,7 +231,7 @@ def ensure_sources(root: Path, config: dict[str, Any]) -> None:
 
 def run_command(command: list[str]) -> int:
     try:
-        completed = subprocess.run(command)
+        completed = subprocess.run(command, check=False)
     except FileNotFoundError as error:
         program = command[0]
         raise StationError(f"{program} is required") from error
