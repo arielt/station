@@ -120,7 +120,18 @@ def deploy(environment: str) -> int:
     compose_path = compose_file(root, environment)
     ensure_sources(root, config)
     print(f"deploying {config['name']} ({environment})", flush=True)
-    return run_command(["docker", "compose", "-f", str(compose_path), "up", "--detach", "--build", "--remove-orphans"])
+    return run_command(
+        [
+            "docker",
+            "compose",
+            "-f",
+            str(compose_path),
+            "up",
+            "--detach",
+            "--build",
+            "--remove-orphans",
+        ]
+    )
 
 
 def endpoints(environment: str) -> None:
@@ -135,7 +146,10 @@ def endpoints(environment: str) -> None:
     name_width = max(len(name) for name, _, _ in rows)
     protocol_width = max(len(protocol) for _, protocol, _ in rows)
     for name, protocol, url in rows:
-        print(f"{name:<{name_width}}  {protocol:<{protocol_width}}  {terminal_link(url)}", flush=True)
+        print(
+            f"{name:<{name_width}}  {protocol:<{protocol_width}}  {terminal_link(url)}",
+            flush=True,
+        )
 
 
 def terminal_link(url: str) -> str:
@@ -149,10 +163,19 @@ def destroy(environment: str) -> int:
     config = load_config(root / "station.yaml")
     compose_path = compose_file(root, environment)
     print(f"destroying {config['name']} ({environment})", flush=True)
-    return run_command([
-        "docker", "compose", "-f", str(compose_path),
-        "down", "--volumes", "--rmi", "all", "--remove-orphans",
-    ])
+    return run_command(
+        [
+            "docker",
+            "compose",
+            "-f",
+            str(compose_path),
+            "down",
+            "--volumes",
+            "--rmi",
+            "all",
+            "--remove-orphans",
+        ]
+    )
 
 
 def project_root() -> Path:
@@ -218,15 +241,31 @@ def run_command(command: list[str]) -> int:
 def generate(root: Path, config: dict[str, Any]) -> None:
     if config["apps"]:
         write_file(root / "deployments" / "docker" / "Dockerfile.app", dockerfile_app())
-        write_file(root / "deployments" / "docker" / "run-app.sh", run_app_script(), executable=True)
+        write_file(
+            root / "deployments" / "docker" / "run-app.sh",
+            run_app_script(),
+            executable=True,
+        )
     for environment in ENVIRONMENTS:
         directory = root / "deployments" / environment
         write_file(directory / "docker-compose.yml", compose_yaml(config, environment))
         write_file(directory / "vault.hcl", vault_hcl())
-        write_file(directory / "run-vault.sh", run_vault_script(config, environment), executable=True)
+        write_file(
+            directory / "run-vault.sh",
+            run_vault_script(config, environment),
+            executable=True,
+        )
         write_file(directory / "openbao-agent.hcl", agent_hcl(config, environment))
-        write_file(directory / "run-openbao-agent.sh", run_agent_script(config), executable=True)
-        write_file(directory / "init-databases.sh", init_databases_script(config, environment), executable=True)
+        write_file(
+            directory / "run-openbao-agent.sh",
+            run_agent_script(config),
+            executable=True,
+        )
+        write_file(
+            directory / "init-databases.sh",
+            init_databases_script(config, environment),
+            executable=True,
+        )
 
 
 def write_file(path: Path, text: str, executable: bool = False) -> None:
@@ -288,7 +327,9 @@ def normalize_config(data: dict[str, Any], source: str) -> dict[str, Any]:
             raise StationError(f"{source}: {name} must be a mapping")
         extra = set(spec) - {"path", "git"}
         if extra:
-            raise StationError(f"{source}: {name}: unknown keys: {', '.join(sorted(extra))}")
+            raise StationError(
+                f"{source}: {name}: unknown keys: {', '.join(sorted(extra))}"
+            )
         has_path = "path" in spec
         has_git = "git" in spec
         if has_path == has_git:
@@ -296,12 +337,17 @@ def normalize_config(data: dict[str, Any], source: str) -> dict[str, Any]:
         if has_path:
             if not isinstance(spec["path"], str):
                 raise StationError(f"{source}: {name}: path must be a string")
-            apps[name] = {"path": relative_path(spec["path"], f"{source}: {name}"), "git": ""}
+            apps[name] = {
+                "path": relative_path(spec["path"], f"{source}: {name}"),
+                "git": "",
+            }
         else:
             if not isinstance(spec["git"], str):
                 raise StationError(f"{source}: {name}: git must be a string")
             git_url = spec["git"]
-            if not git_url.startswith("https://") or any(character.isspace() for character in git_url):
+            if not git_url.startswith("https://") or any(
+                character.isspace() for character in git_url
+            ):
                 raise StationError(f"{source}: {name}: git must be an https URL")
             apps[name] = {"path": f"apps/{name}", "git": git_url}
 
@@ -339,7 +385,9 @@ def monitor_flags(data: dict[str, Any], source: str) -> dict[str, bool]:
         raise StationError(f"{source}: monitor must be a mapping")
     extra = set(section) - {"agent", "hub"}
     if extra:
-        raise StationError(f"{source}: monitor: unknown keys: {', '.join(sorted(extra))}")
+        raise StationError(
+            f"{source}: monitor: unknown keys: {', '.join(sorted(extra))}"
+        )
     for key in ("agent", "hub"):
         if key not in section:
             continue
@@ -442,142 +490,51 @@ def parse_scalar(value: str, source: str, number: int) -> Any:
 def compose_yaml(config: dict[str, Any], environment: str) -> str:
     project = config["name"]
     ports = HOST_PORTS[environment]
-    lines = [
-        f"# {GENERATED}",
-        f"# Environment: {environment}",
-        "",
-        f"name: {project}-{environment}",
-        "",
-        "x-station-monitor:",
-        f"  agent: {str(config['monitor']['agent']).lower()}",
-        f"  hub: {str(config['monitor']['hub']).lower()}",
-        "",
-        "services:",
-        "  vault:",
-        f"    image: {config['vault_image']}",
-        f"    container_name: {project}-vault-{environment}",
-        '    user: "0"',
-        "    ports:",
-        f'      - "127.0.0.1:{ports["vault"]}:8200"',
-        "    environment:",
-        '      VAULT_ADDR: "http://127.0.0.1:8200"',
-        "    volumes:",
-        "      - vault-data:/openbao/file",
-        "      - ./vault.hcl:/openbao/config/vault.hcl:ro",
-        "      - ./run-vault.sh:/openbao/config/run-vault.sh:ro",
-        "    entrypoint: [\"/bin/sh\", \"/openbao/config/run-vault.sh\"]",
-        "    healthcheck:",
-        '      test: ["CMD", "bao", "status"]',
-        "      interval: 5s",
-        "      timeout: 3s",
-        "      retries: 12",
-        "      start_period: 5s",
-        "    networks:",
-        "      - internal",
-        "",
-        "  vault-agent:",
-        f"    image: {config['vault_image']}",
-        f"    container_name: {project}-vault-agent-{environment}",
-        "    depends_on:",
-        "      vault:",
-        "        condition: service_healthy",
-        "    environment:",
-        '      VAULT_ADDR: "http://vault:8200"',
-        '      VAULT_DEV_ROOT_TOKEN_ID: "root"',
-        "    volumes:",
-        "      - db-secrets:/run/db-secrets",
-    ]
-    for name in config["apps"]:
-        lines.append(f"      - {name}-secrets:/run/secrets/{name}")
-    lines.extend([
-        "      - ./openbao-agent.hcl:/openbao/config/agent.hcl:ro",
-        "      - ./run-openbao-agent.sh:/openbao/config/run-openbao-agent.sh:ro",
-        "    entrypoint: [\"/bin/sh\", \"/openbao/config/run-openbao-agent.sh\"]",
-        "    networks:",
-        "      - internal",
-        "",
-        "  db:",
-        f"    container_name: {project}-db-{environment}",
-        f"    image: {config['db_image']}",
-        "    restart: unless-stopped",
-        "    depends_on:",
-        "      vault-agent:",
-        "        condition: service_started",
-        "    environment:",
-        "      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_passwd",
-        "    volumes:",
-        "      - db-data:/var/lib/postgresql",
-        "      - db-secrets:/run/secrets:ro",
-        "      - ./init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro",
-        "    logging:",
-        '      driver: "json-file"',
-        "      options:",
-        "        max-file: 5",
-        "        max-size: 10m",
-        "    networks:",
-        "      - internal",
-        "    ports:",
-        f'      - "127.0.0.1:{ports["db"]}:5432"',
-    ])
+    body, mount_stanza, service_stanza, volume_stanza = compose_template_parts()
 
+    mounts = []
+    services = []
+    volumes = [volume_stanza.replace("@VOLUME@", "db-secrets")]
     for index, (name, app) in enumerate(config["apps"].items()):
-        database = f"{project}_{name}_{environment}"
-        lines.extend([
-            "",
-            f"  {name}:",
-            f"    container_name: {project}-{name}-{environment}",
-            "    depends_on:",
-            "      db:",
-            "        condition: service_started",
-            "      vault-agent:",
-            "        condition: service_started",
-            "    build:",
-            "      context: ../..",
-            "      dockerfile: deployments/docker/Dockerfile.app",
-            "      args:",
-            f"        STATION_APP: {app['path']}",
-            "    ports:",
-            f'      - "127.0.0.1:{ports["app"] + index}:80"',
-            "    environment:",
-            '      PORT: "80"',
-            '      VAULT_ADDR: "http://vault:8200"',
-            "      PGHOST: db",
-            '      PGPORT: "5432"',
-            "      PGUSER: postgres",
-            f"      PGDATABASE: {database}",
-            "    volumes:",
-            f"      - {name}-secrets:/run/secrets:ro",
-            "    networks:",
-            "      - internal",
-        ])
+        mounts.append(mount_stanza.replace("@APP@", name))
+        service = service_stanza
+        service = service.replace("@APP_PATH@", app["path"])
+        service = service.replace("@APP_PORT@", str(ports["app"] + index))
+        service = service.replace("@DATABASE@", f"{project}_{name}_{environment}")
+        service = service.replace("@APP@", name)
+        services.append(service)
+        volumes.append(volume_stanza.replace("@VOLUME@", f"{name}-secrets"))
 
-    lines.extend([
-        "",
-        "volumes:",
-        "  db-data:",
-        "  vault-data:",
-    ])
-    lines.extend(secret_volume("db-secrets"))
-    for name in config["apps"]:
-        lines.extend(secret_volume(f"{name}-secrets"))
-    lines.extend([
-        "",
-        "networks:",
-        "  internal:",
-        "    driver: bridge",
-    ])
-    return "\n".join(lines) + "\n"
+    body = body.replace("@APP_MOUNTS@\n", "".join(mounts))
+    body = body.replace("@APP_SERVICES@\n", "".join(services))
+    body = body.replace("@SECRET_VOLUMES@", "".join(volumes))
+    replacements = {
+        "@PROJECT@": project,
+        "@ENVIRONMENT@": environment,
+        "@MONITOR_AGENT@": str(config["monitor"]["agent"]).lower(),
+        "@MONITOR_HUB@": str(config["monitor"]["hub"]).lower(),
+        "@VAULT_IMAGE@": config["vault_image"],
+        "@DB_IMAGE@": config["db_image"],
+        "@VAULT_PORT@": str(ports["vault"]),
+        "@DB_PORT@": str(ports["db"]),
+    }
+    for placeholder, value in replacements.items():
+        body = body.replace(placeholder, value)
+    return with_generated_banner(body)
 
 
-def secret_volume(name: str) -> list[str]:
-    return [
-        f"  {name}:",
-        "    driver: local",
-        "    driver_opts:",
-        "      type: tmpfs",
-        "      device: tmpfs",
-        "      o: size=16m,mode=0777",
-    ]
+def compose_template_parts() -> tuple[str, str, str, str]:
+    text = read_template("docker", "docker-compose.yml")
+    body, found, rest = text.partition("@MOUNT_TEMPLATE@\n")
+    if not found:
+        raise StationError("docker/docker-compose.yml is missing @MOUNT_TEMPLATE@")
+    mount, found, rest = rest.partition("@SERVICE_TEMPLATE@\n")
+    if not found:
+        raise StationError("docker/docker-compose.yml is missing @SERVICE_TEMPLATE@")
+    service, found, volume = rest.partition("@VOLUME_TEMPLATE@\n")
+    if not found:
+        raise StationError("docker/docker-compose.yml is missing @VOLUME_TEMPLATE@")
+    return body, mount, service, volume
 
 
 def vault_hcl() -> str:
@@ -595,9 +552,14 @@ def agent_hcl(config: dict[str, Any], environment: str) -> str:
     for name in config["apps"]:
         directory = f"/run/secrets/{name}"
         specs.append((f"{name}-platform", platform_path, directory))
-        specs.append((f"{name}-own", f"{config['name']}-{name}-{environment}", directory))
+        specs.append(
+            (f"{name}-own", f"{config['name']}-{name}-{environment}", directory)
+        )
     blocks = [
-        stanza.replace("@MARKER@", marker).replace("@SECRET_PATH@", secret_path).replace("@DIRECTORY@", directory).strip()
+        stanza.replace("@MARKER@", marker)
+        .replace("@SECRET_PATH@", secret_path)
+        .replace("@DIRECTORY@", directory)
+        .strip()
         for marker, secret_path, directory in specs
     ]
     body = header.rstrip() + "\n\n" + "\n\n".join(blocks) + "\n"
@@ -618,10 +580,7 @@ def run_agent_script(config: dict[str, Any]) -> str:
 
 
 def init_databases_script(config: dict[str, Any], environment: str) -> str:
-    databases = [
-        f"{config['name']}_{name}_{environment}"
-        for name in config["apps"]
-    ]
+    databases = [f"{config['name']}_{name}_{environment}" for name in config["apps"]]
     if not databases:
         return f"""\
 #!/bin/sh
@@ -660,10 +619,10 @@ def with_generated_banner(text: str) -> str:
         line_end = text.find("\n")
         if line_end == -1:
             return text + "\n" + banner
-        rest = text[line_end + 1:]
+        rest = text[line_end + 1 :]
         if rest.startswith(banner):
             return text
-        return text[:line_end + 1] + banner + rest
+        return text[: line_end + 1] + banner + rest
     if text.startswith(banner):
         return text
     return banner + text
