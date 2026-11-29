@@ -630,15 +630,9 @@ set -eu
 exit 0
 """
     statements = "\n".join(f"CREATE DATABASE {name};" for name in databases)
-    return f"""\
-#!/bin/sh
-# {GENERATED}
-set -eu
-
-psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<'SQL'
-{statements}
-SQL
-"""
+    text = read_template("db", "init-databases.sh")
+    text = text.replace("@STATEMENTS@", statements)
+    return with_generated_banner(text)
 
 
 def run_vault_script(config: dict[str, Any], environment: str) -> str:
