@@ -66,11 +66,11 @@ def main(argv: list[str]) -> int:
                 raise StationError("usage: station endpoints")
         else:
             raise StationError(f"unknown command: {command}")
-        environment = selected_environment()
-        print(f"STATION_ENV={environment}", flush=True)
         if command == "create":
             create(argv[2])
             return 0
+        environment = selected_environment()
+        print(f"STATION_ENV={environment}", flush=True)
         if command == "deploy":
             return deploy(environment)
         if command == "destroy":
