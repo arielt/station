@@ -90,10 +90,10 @@ networks:
       vault-agent:
         condition: service_started
     build:
-      context: ../..
-      dockerfile: deployments/docker/Dockerfile.app
-      args:
-        STATION_APP: @APP_PATH@
+      context: @APP_CONTEXT@
+      dockerfile: @APP_DOCKERFILE@
+      additional_contexts:
+        station: ../docker
     ports:
       - "127.0.0.1:@APP_PORT@:80"
     environment:

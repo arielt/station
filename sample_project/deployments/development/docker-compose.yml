@@ -81,10 +81,10 @@ services:
       vault-agent:
         condition: service_started
     build:
-      context: ../..
-      dockerfile: deployments/docker/Dockerfile.app
-      args:
-        STATION_APP: apps/connector
+      context: "../../apps/connector"
+      dockerfile: "../../deployments/docker/Dockerfile.app"
+      additional_contexts:
+        station: ../docker
     ports:
       - "127.0.0.1:8888:80"
     environment:
@@ -107,10 +107,10 @@ services:
       vault-agent:
         condition: service_started
     build:
-      context: ../..
-      dockerfile: deployments/docker/Dockerfile.app
-      args:
-        STATION_APP: apps/google_sheet_demo
+      context: "../../apps/google_sheet_demo"
+      dockerfile: "../../deployments/docker/Dockerfile.app"
+      additional_contexts:
+        station: ../docker
     ports:
       - "127.0.0.1:8889:80"
     environment:
@@ -133,10 +133,10 @@ services:
       vault-agent:
         condition: service_started
     build:
-      context: ../..
-      dockerfile: deployments/docker/Dockerfile.app
-      args:
-        STATION_APP: apps/login
+      context: "../../apps/login"
+      dockerfile: "../../deployments/docker/Dockerfile.app"
+      additional_contexts:
+        station: ../docker
     ports:
       - "127.0.0.1:8890:80"
     environment:

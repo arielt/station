@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -248,7 +250,9 @@ def generate(root: Path, config: dict[str, Any]) -> None:
         )
     for environment in ENVIRONMENTS:
         directory = root / "deployments" / environment
-        write_file(directory / "docker-compose.yml", compose_yaml(config, environment))
+        write_file(
+            directory / "docker-compose.yml", compose_yaml(root, config, environment)
+        )
         write_file(directory / "vault.hcl", vault_hcl())
         write_file(
             directory / "run-vault.sh",
@@ -338,7 +342,7 @@ def normalize_config(data: dict[str, Any], source: str) -> dict[str, Any]:
             if not isinstance(spec["path"], str):
                 raise StationError(f"{source}: {name}: path must be a string")
             apps[name] = {
-                "path": relative_path(spec["path"], f"{source}: {name}"),
+                "path": app_path(spec["path"], f"{source}: {name}"),
                 "git": "",
             }
         else:
@@ -408,14 +412,14 @@ def validate_app_name(value: str) -> None:
     validate_name(value, "application name")
 
 
-def relative_path(value: str, label: str) -> str:
-    path = Path(value)
-    if path.is_absolute() or "\\" in value or not value.strip():
-        raise StationError(f"{label}: path must be relative to the project")
-    parts = path.parts
-    if any(part in ("", ".", "..") for part in parts):
-        raise StationError(f"{label}: path must stay inside the project")
-    return path.as_posix()
+def app_path(value: str, label: str) -> str:
+    """Absolute path, or a path relative to the project root (may leave it)."""
+    if not value.strip() or "\\" in value or not value.isprintable():
+        raise StationError(f"{label}: path must be a non-empty POSIX path")
+    path = posixpath.normpath(value)
+    if path == ".":
+        raise StationError(f"{label}: path must not be the project root")
+    return path
 
 
 def parse_yaml(text: str, source: str) -> dict[str, Any]:
@@ -487,7 +491,7 @@ def parse_scalar(value: str, source: str, number: int) -> Any:
     return value
 
 
-def compose_yaml(config: dict[str, Any], environment: str) -> str:
+def compose_yaml(root: Path, config: dict[str, Any], environment: str) -> str:
     project = config["name"]
     ports = HOST_PORTS[environment]
     body, mount_stanza, service_stanza, volume_stanza = compose_template_parts()
@@ -498,7 +502,9 @@ def compose_yaml(config: dict[str, Any], environment: str) -> str:
     for index, (name, app) in enumerate(config["apps"].items()):
         mounts.append(mount_stanza.replace("@APP@", name))
         service = service_stanza
-        service = service.replace("@APP_PATH@", app["path"])
+        context, dockerfile = app_build_paths(root, app["path"])
+        service = service.replace("@APP_CONTEXT@", compose_string(context))
+        service = service.replace("@APP_DOCKERFILE@", compose_string(dockerfile))
         service = service.replace("@APP_PORT@", str(ports["app"] + index))
         service = service.replace("@DATABASE@", f"{project}_{name}_{environment}")
         service = service.replace("@APP@", name)
@@ -521,6 +527,25 @@ def compose_yaml(config: dict[str, Any], environment: str) -> str:
     for placeholder, value in replacements.items():
         body = body.replace(placeholder, value)
     return with_generated_banner(body)
+
+
+def app_build_paths(root: Path, path: str) -> tuple[str, str]:
+    """Build context (relative to deployments/<env>/) and Dockerfile (relative to
+    the context) for an app; absolute app paths are kept absolute."""
+    if posixpath.isabs(path):
+        context = path
+    else:
+        context = posixpath.normpath(posixpath.join("../..", path))
+    app_directory = os.path.normpath(os.path.join(root, path))
+    dockerfile = os.path.relpath(
+        root / "deployments" / "docker" / "Dockerfile.app", app_directory
+    )
+    return context, Path(dockerfile).as_posix()
+
+
+def compose_string(value: str) -> str:
+    """Double-quoted YAML scalar, with $ escaped from compose interpolation."""
+    return json.dumps(value.replace("$", "$$"))
 
 
 def compose_template_parts() -> tuple[str, str, str, str]:
