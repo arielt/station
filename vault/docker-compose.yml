@@ -1,0 +1,51 @@
+# Shared vault: @SHARED_INSTANCE@
+
+name: @SHARED_INSTANCE@
+
+services:
+  vault:
+    image: @VAULT_IMAGE@
+    container_name: @SHARED_INSTANCE@
+    user: "0"
+    restart: unless-stopped
+    labels:
+      station.shared: "@SHARED_INSTANCE@"
+    ports:
+      - "127.0.0.1:@VAULT_PORT@:8200"
+    environment:
+      VAULT_ADDR: "http://127.0.0.1:8200"
+    volumes:
+      - vault-data:/openbao/file
+    configs:
+      - source: vault-hcl
+        target: /openbao/config/vault.hcl
+      - source: run-vault
+        target: /openbao/config/run-vault.sh
+    entrypoint: ["/bin/sh", "/openbao/config/run-vault.sh"]
+    healthcheck:
+      test: ["CMD", "bao", "status"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    networks:
+      - default
+      - shared
+
+volumes:
+  vault-data:
+
+networks:
+  shared:
+    name: @SHARED_INSTANCE@
+    internal: true
+    labels:
+      station.shared: "@SHARED_INSTANCE@"
+
+configs:
+  vault-hcl:
+    content: |
+@VAULT_HCL@
+  run-vault:
+    content: |
+@RUN_VAULT@

@@ -8,36 +8,11 @@ x-station-monitor:
   hub: true
 
 services:
-  vault:
-    image: openbao/openbao:latest
-    container_name: sample_project-vault-test
-    user: "0"
-    ports:
-      - "127.0.0.1:18200:8200"
-    environment:
-      VAULT_ADDR: "http://127.0.0.1:8200"
-    volumes:
-      - vault-data:/openbao/file
-      - ./vault.hcl:/openbao/config/vault.hcl:ro
-      - ./run-vault.sh:/openbao/config/run-vault.sh:ro
-    entrypoint: ["/bin/sh", "/openbao/config/run-vault.sh"]
-    healthcheck:
-      test: ["CMD", "bao", "status"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
-      start_period: 5s
-    networks:
-      - internal
-
   vault-agent:
     image: openbao/openbao:latest
     container_name: sample_project-vault-agent-test
-    depends_on:
-      vault:
-        condition: service_healthy
     environment:
-      VAULT_ADDR: "http://vault:8200"
+      VAULT_ADDR: "http://shared_vault:8200"
       VAULT_DEV_ROOT_TOKEN_ID: "root"
     volumes:
       - db-secrets:/run/db-secrets
@@ -49,34 +24,29 @@ services:
     entrypoint: ["/bin/sh", "/openbao/config/run-openbao-agent.sh"]
     networks:
       - internal
+      - shared_vault
 
-  db:
-    container_name: sample_project-db-test
+  db-init:
+    container_name: sample_project-db-init-test
     image: postgres:18
-    restart: unless-stopped
     depends_on:
       vault-agent:
         condition: service_started
     environment:
-      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_passwd
+      PGHOST: shared_db
+      PGPORT: "5432"
+      PGUSER: postgres
     volumes:
-      - db-data:/var/lib/postgresql
       - db-secrets:/run/secrets:ro
-      - ./init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
-    logging:
-      driver: "json-file"
-      options:
-        max-file: 5
-        max-size: 10m
+      - ./init-databases.sh:/usr/local/bin/init-databases.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/init-databases.sh", "--wait"]
     networks:
-      - internal
-    ports:
-      - "127.0.0.1:15432:5432"
+      - shared_db
 
   connector:
     container_name: sample_project-connector-test
     depends_on:
-      db:
+      db-init:
         condition: service_started
       vault-agent:
         condition: service_started
@@ -89,8 +59,8 @@ services:
       - "127.0.0.1:18888:80"
     environment:
       PORT: "80"
-      VAULT_ADDR: "http://vault:8200"
-      PGHOST: db
+      VAULT_ADDR: "http://shared_vault:8200"
+      PGHOST: shared_db
       PGPORT: "5432"
       PGUSER: postgres
       PGDATABASE: sample_project_connector_test
@@ -98,11 +68,13 @@ services:
       - connector-secrets:/run/secrets:ro
     networks:
       - internal
+      - shared_vault
+      - shared_db
 
   google_sheet_demo:
     container_name: sample_project-google_sheet_demo-test
     depends_on:
-      db:
+      db-init:
         condition: service_started
       vault-agent:
         condition: service_started
@@ -115,8 +87,8 @@ services:
       - "127.0.0.1:18889:80"
     environment:
       PORT: "80"
-      VAULT_ADDR: "http://vault:8200"
-      PGHOST: db
+      VAULT_ADDR: "http://shared_vault:8200"
+      PGHOST: shared_db
       PGPORT: "5432"
       PGUSER: postgres
       PGDATABASE: sample_project_google_sheet_demo_test
@@ -124,11 +96,13 @@ services:
       - google_sheet_demo-secrets:/run/secrets:ro
     networks:
       - internal
+      - shared_vault
+      - shared_db
 
   login:
     container_name: sample_project-login-test
     depends_on:
-      db:
+      db-init:
         condition: service_started
       vault-agent:
         condition: service_started
@@ -141,8 +115,8 @@ services:
       - "127.0.0.1:18890:80"
     environment:
       PORT: "80"
-      VAULT_ADDR: "http://vault:8200"
-      PGHOST: db
+      VAULT_ADDR: "http://shared_vault:8200"
+      PGHOST: shared_db
       PGPORT: "5432"
       PGUSER: postgres
       PGDATABASE: sample_project_login_test
@@ -150,16 +124,13 @@ services:
       - login-secrets:/run/secrets:ro
     networks:
       - internal
+      - shared_vault
+      - shared_db
 
 volumes:
-  db-data:
-  vault-data:
   db-secrets:
-    driver: local
-    driver_opts:
-      type: tmpfs
-      device: tmpfs
-      o: size=16m,mode=0777
+    name: shared_db-secrets
+    external: true
   connector-secrets:
     driver: local
     driver_opts:
@@ -182,3 +153,9 @@ volumes:
 networks:
   internal:
     driver: bridge
+  shared_vault:
+    name: shared_vault
+    external: true
+  shared_db:
+    name: shared_db
+    external: true

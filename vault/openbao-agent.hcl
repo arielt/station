@@ -1,7 +1,7 @@
 pid_file = "/tmp/openbao-agent.pid"
 
 vault {
-  address = "http://vault:8200"
+  address = "http://@VAULT_HOST@:8200"
 }
 
 auto_auth {
@@ -21,5 +21,5 @@ template_config {
 @TEMPLATE@
 template {
   destination = "/tmp/.rendered-@MARKER@"
-  contents    = "{{ with secret \"secret/data/@SECRET_PATH@\" }}{{ range $k, $v := .Data.data }}{{ $v | writeToFile (printf \"@DIRECTORY@/%s\" $k) \"\" \"\" \"0644\" }}{{ end }}{{ end }}"
+  contents    = "{{ with secret \"secret/data/@SECRET_PATH@\" }}{{ range $k, $v := .Data.data }}{{ if ne $k \"@SKIP_KEY@\" }}{{ $v | writeToFile (printf \"@DIRECTORY@/%s\" $k) \"\" \"\" \"0644\" }}{{ end }}{{ end }}{{ end }}"
 }

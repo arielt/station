@@ -11,9 +11,11 @@ apps:
 
 db:
   image: postgres:18
+  shared_instance: shared_db
 
 vault:
   image: openbao/openbao:latest
+  shared_instance: shared_vault
 
 monitor:
   agent: true

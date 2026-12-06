@@ -1,0 +1,45 @@
+# Shared database: @SHARED_INSTANCE@
+
+name: @SHARED_INSTANCE@
+
+services:
+  db:
+    container_name: @SHARED_INSTANCE@
+    image: @DB_IMAGE@
+    restart: unless-stopped
+    labels:
+      station.shared: "@SHARED_INSTANCE@"
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_passwd
+    volumes:
+      - db-data:/var/lib/postgresql
+      - db-secrets:/run/secrets:ro
+    # The password is rendered by the vault-agent of a project using this instance.
+    entrypoint: ["/bin/sh", "-c", "until [ -s /run/secrets/postgres_passwd ]; do sleep 1; done; exec docker-entrypoint.sh postgres"]
+    logging:
+      driver: "json-file"
+      options:
+        max-file: 5
+        max-size: 10m
+    ports:
+      - "127.0.0.1:@DB_PORT@:5432"
+    networks:
+      - default
+      - shared
+
+volumes:
+  db-data:
+  db-secrets:
+    name: @SHARED_INSTANCE@-secrets
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=16m,mode=0777
+
+networks:
+  shared:
+    name: @SHARED_INSTANCE@
+    internal: true
+    labels:
+      station.shared: "@SHARED_INSTANCE@"

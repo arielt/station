@@ -28,11 +28,11 @@ sample_project/
 
 ## Naming conventions
 
-## Naming conventions
-
   - Project name: lowercase with underscores
   - Folders, source files, packages: lowercase with underscores
   - Container name: ```<project>-<application>-<environment>```
   - DB name: ```<project>_<application>_<environment>```
   - Vault platform path: ```<project>-platform-<environment>```
+  - Vault db path: ```<project>-db-<environment>```, or ```<shared_instance>``` for a shared db
   - Vault application path: ```<project>-<application>-<environment>```
+  - Shared instances: the name specified in shared_instance knob will be used as-is.
