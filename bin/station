@@ -788,25 +788,22 @@ def agent_hcl(config: dict[str, Any], environment: str) -> str:
     header, found, stanza = text.partition("@TEMPLATE@\n")
     if not found:
         raise StationError("vault/openbao-agent.hcl is missing @TEMPLATE@")
-    platform_path = f"{config['name']}-platform-{environment}"
     # The db password comes from the db path: secret/<project>-db-<environment>,
-    # or secret/<shared_instance> for a shared db; never from the platform path.
+    # or secret/<shared_instance> for a shared db.
     db_path = config["db_shared"] or f"{config['name']}-db-{environment}"
-    specs = [("db", db_path, "/run/db-secrets", "")]
+    specs = [("db", db_path, "/run/db-secrets")]
     for name in config["apps"]:
         directory = f"/run/secrets/{name}"
-        specs.append((f"{name}-platform", platform_path, directory, "postgres_passwd"))
-        specs.append((f"{name}-db", db_path, directory, ""))
+        specs.append((f"{name}-db", db_path, directory))
         specs.append(
-            (f"{name}-own", f"{config['name']}-{name}-{environment}", directory, "")
+            (f"{name}-own", f"{config['name']}-{name}-{environment}", directory)
         )
     blocks = [
         stanza.replace("@MARKER@", marker)
         .replace("@SECRET_PATH@", secret_path)
         .replace("@DIRECTORY@", directory)
-        .replace("@SKIP_KEY@", skip)
         .strip()
-        for marker, secret_path, directory, skip in specs
+        for marker, secret_path, directory in specs
     ]
     header = header.replace("@VAULT_HOST@", config["vault_shared"] or "vault")
     body = header.rstrip() + "\n\n" + "\n\n".join(blocks) + "\n"
@@ -820,12 +817,10 @@ def run_agent_script(config: dict[str, Any], environment: str) -> str:
     chmod_targets = "/run/db-secrets/*"
     if config["apps"]:
         chmod_targets += " /run/secrets/*/*"
-    platform_path = f"{config['name']}-platform-{environment}"
     app_vault_names = " ".join(
         f"{config['name']}-{name}-{environment}" for name in config["apps"]
     )
     text = read_template("vault", "run-openbao-agent.sh")
-    text = text.replace("@PLATFORM_PATH@", platform_path)
     text = text.replace("@APP_VAULT_NAMES@", app_vault_names)
     text = text.replace("@DIRECTORIES@", directories)
     text = text.replace("@CHMOD_TARGETS@", chmod_targets)

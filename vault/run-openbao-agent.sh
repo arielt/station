@@ -1,7 +1,6 @@
 #!/bin/sh
 set -eu
 
-platform_path='@PLATFORM_PATH@'
 app_vault_names='@APP_VAULT_NAMES@'
 
 printf '%s' "${VAULT_DEV_ROOT_TOKEN_ID}" > /tmp/vault-token
@@ -17,12 +16,6 @@ done
 bootstrap_app() {
   vault_name="$1"
   cat > /tmp/app-policy.hcl <<EOF
-path "secret/data/${platform_path}" {
-  capabilities = ["read"]
-}
-path "secret/metadata/${platform_path}" {
-  capabilities = ["read"]
-}
 path "secret/data/${vault_name}" {
   capabilities = ["read"]
 }
