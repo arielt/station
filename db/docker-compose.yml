@@ -10,12 +10,12 @@ services:
     labels:
       station.shared: "@SHARED_INSTANCE@"
     environment:
-      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_passwd
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
     volumes:
       - db-data:/var/lib/postgresql
       - db-secrets:/run/secrets:ro
     # The password is rendered by the vault-agent of a project using this instance.
-    entrypoint: ["/bin/sh", "-c", "until [ -s /run/secrets/postgres_passwd ]; do sleep 1; done; exec docker-entrypoint.sh postgres"]
+    entrypoint: ["/bin/sh", "-c", "until [ -s /run/secrets/db_password ]; do sleep 1; done; exec docker-entrypoint.sh postgres"]
     logging:
       driver: "json-file"
       options:

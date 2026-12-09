@@ -5,8 +5,7 @@ Sample login application. Supports Google, GitHub and email login.
 
 ## Vault
 
-Vault: add to secret/platform/app:
-  - postgres_passwd
+Vault: make sure db_password is set up.
 
 ## Google
 

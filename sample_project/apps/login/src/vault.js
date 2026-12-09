@@ -34,7 +34,7 @@ export async function readVaultField (secretPath, field) {
 }
 
 export async function postgresPassword () {
-  return readSecret('postgres_passwd', 'PGPASSWORD') ||
+  return readSecret('db_password', 'PGPASSWORD') ||
     readSecret('postgres_password', 'POSTGRES_PASSWORD') ||
-    await readVaultField('secret/data/platform/db', 'postgres_passwd')
+    await readVaultField('secret/data/platform/db', 'db_password')
 }

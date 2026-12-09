@@ -70,7 +70,7 @@ networks:
       vault-agent:
         condition: service_started
     environment:
-      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_passwd
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
     volumes:
       - db-data:/var/lib/postgresql
       - db-secrets:/run/secrets:ro

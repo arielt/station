@@ -1,11 +1,11 @@
 # Station
 
-Station is a single node shared infrastructure runtime.
+Station is a single node shared infrastructure runtime for web applications.
 
 Core rules:
   - Convention over configuration.
-  - Environment embedded everywhere. Clear separation and safety. Think about test and development sharing the same database.
-  - Multiple apps, shared infrastructure. It is not a single app anymore.
+  - Environment embedded everywhere.
+  - Multiple apps, shared infrastructure.
 
 ## Installation
 
@@ -38,7 +38,7 @@ db                 postgres  postgres://127.0.0.1:5432
 ```
 
 Configure secrets in the vault, using vault endpoint.
-  - Postgres password: `secret/<project>-db-<environment>/postgres_passwd` or `secret/<shared_instance>/postgres_passwd` in case of DB shared instance.
+  - Postgres password: `secret/<project>-db-<environment>/db_password` or `secret/<shared_instance>/db_password` in case of DB shared instance.
 
 Check application endpoints.
 
@@ -59,7 +59,7 @@ The shared name is used as-is, without project and environment:
 
 Secrets in a shared vault keep the usual paths, so projects and environments stay separated. Each project's vault agent creates the approle policies of its own apps.
 
-A shared db takes its password from `secret/<shared_instance>/postgres_passwd` in the project's vault, instead of `secret/<project>-db-<environment>/postgres_passwd`. The databases of the project are created on every deploy by the one-shot `db-init` service.
+A shared db takes its password from `secret/<shared_instance>/db_password` in the project's vault, instead of `secret/<project>-db-<environment>/db_password`. The databases of the project are created on every deploy by the one-shot `db-init` service.
 
 ## Cleanup
 
@@ -79,7 +79,6 @@ Station configuration file station.yaml is placed in the root of the station pro
 
 ## TODO
 
-  - hot reload in development environment
   - approle_role_id: make it <project>-<application>-<environment>
+  - hot reload in development environment
   - production: pull from the registry: https://oneuptime.com/blog/post/2026-02-08-how-to-use-docker-compose-with-pre-built-images-only/view
-  - consider postgres_passwd --> db_passwd
