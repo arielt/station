@@ -15,13 +15,13 @@ Add project to https://console.cloud.google.com/auth/clients:
     - http://127.0.0.1:8888/auth/google/callback
     - http://127.0.0.1:8888/auth/github/callback
 
-Vault: add to secret/platform/app:
+Vault: add to secret/<project>-login-<environment>:
   - google_client_id
   - google_client_secret
 
 ## GitHub
 
-Vault: add to secret/platform/app:
+Vault: add to secret/<project>-login-<environment>:
   - github_client_id
   - github_client_secret
 

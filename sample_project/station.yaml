@@ -16,5 +16,5 @@ vault:
   shared_instance: shared_vault
 
 monitor:
-  agent: true
-  hub: true
+  agent: false
+  hub: false

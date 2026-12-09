@@ -32,11 +32,12 @@ STATION_ENV=development station endpoints
 STATION_ENV=development
 google_sheet_demo  http      http://127.0.0.1:8888
 login              http      http://127.0.0.1:8889
-vault              http      http://127.0.0.1:8200
-db                 postgres  postgres://127.0.0.1:5432
+shared_vault       http      http://127.0.0.1:38200
+shared_db          postgres  postgres://127.0.0.1:35432
 ```
 
 Configure secrets in the vault, using vault endpoint.
+  - Application secrets: `secret/<project>-<application>-<environment>/<key>`. Applications do not access the vault: the vault agent renders every key into a file `/run/secrets/<key>` of the application container, together with the db password.
   - Postgres password: `secret/<project>-db-<environment>/db_password` or `secret/<shared_instance>/db_password` in case of DB shared instance.
 
 Check application endpoints.
@@ -56,7 +57,7 @@ The shared name is used as-is, without project and environment:
 
 `station deploy` starts a shared instance if it does not exist, and otherwise leaves it as it is: the first project to create it decides its image.
 
-Secrets in a shared vault keep the usual paths, so projects and environments stay separated. Each project's vault agent creates the approle policies of its own apps.
+Secrets in a shared vault keep the usual paths, so projects and environments stay separated.
 
 A shared db takes its password from `secret/<shared_instance>/db_password` in the project's vault, instead of `secret/<project>-db-<environment>/db_password`. The databases of the project are created on every deploy by the one-shot `db-init` service.
 
@@ -78,6 +79,6 @@ Station configuration file station.yaml is placed in the root of the station pro
 
 ## TODO
 
-  - approle_role_id: make it <project>-<application>-<environment>
+  - apps: add knobs use_secrets, use_db_secrets controlling vending secrets from vault. default to false, means no vending. google_sheet_demo doesn't need any of those. alternatively have a knob use_db defaulting to false, to make a plumbing.
   - hot reload in development environment
   - production: pull from the registry: https://oneuptime.com/blog/post/2026-02-08-how-to-use-docker-compose-with-pre-built-images-only/view

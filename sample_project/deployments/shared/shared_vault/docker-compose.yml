@@ -135,10 +135,7 @@ configs:
         if ! VAULT_TOKEN="$$token" bao secrets list -format=json 2>/dev/null | grep -q '"secret/"'; then
           VAULT_TOKEN="$$token" bao secrets enable -path=secret kv-v2
         fi
-        if ! VAULT_TOKEN="$$token" bao auth list -format=json 2>/dev/null | grep -q '"approle/"'; then
-          VAULT_TOKEN="$$token" bao auth enable approle
-        fi
-        # Created last: vault agents wait for this token before bootstrapping their apps.
+        # Created last: vault agents wait for this token before rendering secrets.
         if ! VAULT_TOKEN="$$token" bao token lookup "$$ROOT_TOKEN_ID" >/dev/null 2>&1; then
           VAULT_TOKEN="$$token" bao token create -id="$$ROOT_TOKEN_ID" -policy=root -orphan >/dev/null
         fi

@@ -11,6 +11,8 @@ services:
   vault-agent:
     image: @VAULT_IMAGE@
     container_name: @PROJECT@-vault-agent-@ENVIRONMENT@
+    # Owner of the secret volumes (uid=100,gid=1000 below): openbao user of the image.
+    user: "100:1000"
 @AGENT_DEPENDS_ON@
     environment:
       VAULT_ADDR: "http://@VAULT_HOST@:8200"
@@ -75,6 +77,8 @@ networks:
       - db-data:/var/lib/postgresql
       - db-secrets:/run/secrets:ro
       - ./init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+    # The password is rendered by the vault-agent.
+    entrypoint: ["/bin/sh", "-c", "until [ -s /run/secrets/db_password ]; do sleep 1; done; exec docker-entrypoint.sh postgres"]
     logging:
       driver: "json-file"
       options:
@@ -121,7 +125,6 @@ networks:
       - "127.0.0.1:@APP_PORT@:80"
     environment:
       PORT: "80"
-      VAULT_ADDR: "http://@VAULT_HOST@:8200"
       PGHOST: @DB_HOST@
       PGPORT: "5432"
       PGUSER: postgres
@@ -136,7 +139,7 @@ networks:
     driver_opts:
       type: tmpfs
       device: tmpfs
-      o: size=16m,mode=0777
+      o: size=16m,uid=100,gid=1000,mode=0700
 @EXTERNAL_VOLUME_TEMPLATE@
   @VOLUME@:
     name: @NAME@

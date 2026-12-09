@@ -35,7 +35,7 @@ volumes:
     driver_opts:
       type: tmpfs
       device: tmpfs
-      o: size=16m,mode=0777
+      o: size=16m,uid=100,gid=1000,mode=0700
 
 networks:
   shared:

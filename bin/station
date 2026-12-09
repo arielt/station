@@ -668,7 +668,7 @@ def compose_yaml(root: Path, config: dict[str, Any], environment: str) -> str:
         context, dockerfile = app_build_paths(root, app["path"])
         service = service.replace("@APP_DEPENDS_ON@\n", app_depends_on)
         service = service.replace(
-            "@APP_NETWORKS@\n", network_list(vault_shared, db_shared)
+            "@APP_NETWORKS@\n", network_list(db_shared)
         )
         service = service.replace("@APP_CONTEXT@", compose_string(context))
         service = service.replace("@APP_DOCKERFILE@", compose_string(dockerfile))
@@ -817,11 +817,7 @@ def run_agent_script(config: dict[str, Any], environment: str) -> str:
     chmod_targets = "/run/db-secrets/*"
     if config["apps"]:
         chmod_targets += " /run/secrets/*/*"
-    app_vault_names = " ".join(
-        f"{config['name']}-{name}-{environment}" for name in config["apps"]
-    )
     text = read_template("vault", "run-openbao-agent.sh")
-    text = text.replace("@APP_VAULT_NAMES@", app_vault_names)
     text = text.replace("@DIRECTORIES@", directories)
     text = text.replace("@CHMOD_TARGETS@", chmod_targets)
     return with_generated_banner(text)
