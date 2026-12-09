@@ -30,9 +30,8 @@ List endpoints:
 ```
 STATION_ENV=development station endpoints
 STATION_ENV=development
-connector          http      http://127.0.0.1:8888
-google_sheet_demo  http      http://127.0.0.1:8889
-login              http      http://127.0.0.1:8890
+google_sheet_demo  http      http://127.0.0.1:8888
+login              http      http://127.0.0.1:8889
 vault              http      http://127.0.0.1:8200
 db                 postgres  postgres://127.0.0.1:5432
 ```

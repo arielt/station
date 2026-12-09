@@ -1,9 +1,7 @@
 name: sample_project
-description: "Sample project with 3 apps and shared database, vault and monitoring."
+description: "Sample project with 2 apps and shared database, vault and monitoring."
 
 apps:
-  connector:
-    path: apps/connector
   google_sheet_demo:
     path: apps/google_sheet_demo
   login:

@@ -26,16 +26,6 @@ template {
 }
 
 template {
-  destination = "/tmp/.rendered-connector-db"
-  contents    = "{{ with secret \"secret/data/shared_db\" }}{{ range $k, $v := .Data.data }}{{ $v | writeToFile (printf \"/run/secrets/connector/%s\" $k) \"\" \"\" \"0644\" }}{{ end }}{{ end }}"
-}
-
-template {
-  destination = "/tmp/.rendered-connector-own"
-  contents    = "{{ with secret \"secret/data/sample_project-connector-test\" }}{{ range $k, $v := .Data.data }}{{ $v | writeToFile (printf \"/run/secrets/connector/%s\" $k) \"\" \"\" \"0644\" }}{{ end }}{{ end }}"
-}
-
-template {
   destination = "/tmp/.rendered-google_sheet_demo-db"
   contents    = "{{ with secret \"secret/data/shared_db\" }}{{ range $k, $v := .Data.data }}{{ $v | writeToFile (printf \"/run/secrets/google_sheet_demo/%s\" $k) \"\" \"\" \"0644\" }}{{ end }}{{ end }}"
 }

@@ -16,7 +16,6 @@ services:
       VAULT_DEV_ROOT_TOKEN_ID: "root"
     volumes:
       - db-secrets:/run/db-secrets
-      - connector-secrets:/run/secrets/connector
       - google_sheet_demo-secrets:/run/secrets/google_sheet_demo
       - login-secrets:/run/secrets/login
       - ./openbao-agent.hcl:/openbao/config/agent.hcl:ro
@@ -43,34 +42,6 @@ services:
     networks:
       - shared_db
 
-  connector:
-    container_name: sample_project-connector-development
-    depends_on:
-      db-init:
-        condition: service_started
-      vault-agent:
-        condition: service_started
-    build:
-      context: "../../apps/connector"
-      dockerfile: "../../deployments/docker/Dockerfile.app"
-      additional_contexts:
-        station: ../docker
-    ports:
-      - "127.0.0.1:8888:80"
-    environment:
-      PORT: "80"
-      VAULT_ADDR: "http://shared_vault:8200"
-      PGHOST: shared_db
-      PGPORT: "5432"
-      PGUSER: postgres
-      PGDATABASE: sample_project_connector_development
-    volumes:
-      - connector-secrets:/run/secrets:ro
-    networks:
-      - internal
-      - shared_vault
-      - shared_db
-
   google_sheet_demo:
     container_name: sample_project-google_sheet_demo-development
     depends_on:
@@ -84,7 +55,7 @@ services:
       additional_contexts:
         station: ../docker
     ports:
-      - "127.0.0.1:8889:80"
+      - "127.0.0.1:8888:80"
     environment:
       PORT: "80"
       VAULT_ADDR: "http://shared_vault:8200"
@@ -112,7 +83,7 @@ services:
       additional_contexts:
         station: ../docker
     ports:
-      - "127.0.0.1:8890:80"
+      - "127.0.0.1:8889:80"
     environment:
       PORT: "80"
       VAULT_ADDR: "http://shared_vault:8200"
@@ -131,12 +102,6 @@ volumes:
   db-secrets:
     name: shared_db-secrets
     external: true
-  connector-secrets:
-    driver: local
-    driver_opts:
-      type: tmpfs
-      device: tmpfs
-      o: size=16m,mode=0777
   google_sheet_demo-secrets:
     driver: local
     driver_opts:

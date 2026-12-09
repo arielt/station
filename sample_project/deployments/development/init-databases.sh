@@ -12,7 +12,6 @@ if [ "${1:-}" = "--wait" ]; then
 fi
 
 psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-postgres}" --dbname postgres <<'SQL'
-SELECT 'CREATE DATABASE sample_project_connector_development' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'sample_project_connector_development')\gexec
 SELECT 'CREATE DATABASE sample_project_google_sheet_demo_development' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'sample_project_google_sheet_demo_development')\gexec
 SELECT 'CREATE DATABASE sample_project_login_development' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'sample_project_login_development')\gexec
 SQL
