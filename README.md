@@ -37,7 +37,7 @@ shared_db          postgres  postgres://127.0.0.1:35432
 ```
 
 Configure secrets in the vault, using vault endpoint.
-  - Application secrets: `secret/<project>-<application>-<environment>/<key>`. Applications do not access the vault: the vault agent renders every key into a file `/run/secrets/<key>` of the application container, together with the db password.
+  - Application secrets: `secret/<project>-<application>-<environment>/<key>`, for applications with `use_secrets: true`. Applications do not access the vault: the vault agent renders every key into a file `/run/secrets/<key>` of the application container, together with the db password for applications with `use_db: true`. See [docs/STATION.md](docs/STATION.md).
   - Postgres password: `secret/<project>-db-<environment>/db_password` or `secret/<shared_instance>/db_password` in case of DB shared instance.
 
 Check application endpoints.
@@ -79,6 +79,5 @@ Station configuration file station.yaml is placed in the root of the station pro
 
 ## TODO
 
-  - apps: add knobs use_secrets, use_db_secrets controlling vending secrets from vault. default to false, means no vending. google_sheet_demo doesn't need any of those. alternatively have a knob use_db defaulting to false, to make a plumbing.
   - hot reload in development environment
   - production: pull from the registry: https://oneuptime.com/blog/post/2026-02-08-how-to-use-docker-compose-with-pre-built-images-only/view

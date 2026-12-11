@@ -444,12 +444,12 @@ def normalize_config(data: dict[str, Any], source: str) -> dict[str, Any]:
     raw_apps = data.get("apps", {})
     if not isinstance(raw_apps, dict):
         raise StationError(f"{source}: apps must be a mapping")
-    apps: dict[str, dict[str, str]] = {}
+    apps: dict[str, dict[str, Any]] = {}
     for name, spec in raw_apps.items():
         validate_app_name(name)
         if not isinstance(spec, dict):
             raise StationError(f"{source}: {name} must be a mapping")
-        extra = set(spec) - {"path", "git"}
+        extra = set(spec) - {"path", "git", "use_db", "use_secrets"}
         if extra:
             raise StationError(
                 f"{source}: {name}: unknown keys: {', '.join(sorted(extra))}"
@@ -474,6 +474,11 @@ def normalize_config(data: dict[str, Any], source: str) -> dict[str, Any]:
             ):
                 raise StationError(f"{source}: {name}: git must be an https URL")
             apps[name] = {"path": f"apps/{name}", "git": git_url}
+        for knob in ("use_db", "use_secrets"):
+            value = spec.get(knob, False)
+            if not isinstance(value, bool):
+                raise StationError(f"{source}: {name}.{knob} must be true or false")
+            apps[name][knob] = value
 
     db_image, db_shared = service_section(data, "db", DEFAULT_DB_IMAGE, source)
     vault_image, vault_shared = service_section(
@@ -636,15 +641,12 @@ def compose_yaml(root: Path, config: dict[str, Any], environment: str) -> str:
     vault_host = vault_shared or "vault"
     db_host = db_shared or "db"
 
-    def network_list(*shared: str) -> str:
-        names = ["internal"] + [name for name in shared if name]
-        return "".join(f"      - {name}\n" for name in names)
+    def network_list(*names: str) -> str:
+        return "".join(f"      - {name}\n" for name in names if name)
 
     if db_shared:
-        app_depends_on = "      db-init:\n        condition: service_started\n"
         db_service = sections["DB_INIT_TEMPLATE"]
     else:
-        app_depends_on = "      db:\n        condition: service_started\n"
         db_service = sections["DB_TEMPLATE"]
 
     mounts = []
@@ -663,12 +665,27 @@ def compose_yaml(root: Path, config: dict[str, Any], environment: str) -> str:
     else:
         volumes = [sections["VOLUME_TEMPLATE"].replace("@VOLUME@", "db-secrets")]
     for index, (name, app) in enumerate(config["apps"].items()):
-        mounts.append(sections["MOUNT_TEMPLATE"].replace("@APP@", name))
+        depends_on = []
+        if app["use_db"]:
+            depends_on.append("db-init" if db_shared else "db")
+        if app_receives_secrets(app):
+            depends_on.append("vault-agent")
         service = sections["SERVICE_TEMPLATE"]
         context, dockerfile = app_build_paths(root, app["path"])
-        service = service.replace("@APP_DEPENDS_ON@\n", app_depends_on)
+        service = service.replace("@APP_DEPENDS_ON@\n", depends_on_block(depends_on))
         service = service.replace(
-            "@APP_NETWORKS@\n", network_list(db_shared)
+            "@APP_DB_ENVIRONMENT@\n",
+            sections["APP_DB_ENVIRONMENT_TEMPLATE"] if app["use_db"] else "",
+        )
+        service = service.replace(
+            "@APP_VOLUMES@\n",
+            sections["APP_VOLUMES_TEMPLATE"] if app_receives_secrets(app) else "",
+        )
+        # The default network publishes the port; the db network is joined
+        # only by apps that use the db.
+        service = service.replace(
+            "@APP_NETWORKS@\n",
+            network_list("default", db_host if app["use_db"] else ""),
         )
         service = service.replace("@APP_CONTEXT@", compose_string(context))
         service = service.replace("@APP_DOCKERFILE@", compose_string(dockerfile))
@@ -676,9 +693,11 @@ def compose_yaml(root: Path, config: dict[str, Any], environment: str) -> str:
         service = service.replace("@DATABASE@", f"{project}_{name}_{environment}")
         service = service.replace("@APP@", name)
         services.append(service)
-        volumes.append(
-            sections["VOLUME_TEMPLATE"].replace("@VOLUME@", f"{name}-secrets")
-        )
+        if app_receives_secrets(app):
+            mounts.append(sections["MOUNT_TEMPLATE"].replace("@APP@", name))
+            volumes.append(
+                sections["VOLUME_TEMPLATE"].replace("@VOLUME@", f"{name}-secrets")
+            )
     shared_networks = [
         sections["EXTERNAL_NETWORK_TEMPLATE"].replace("@NETWORK@", shared_instance)
         for _, shared_instance in shared_instances(config)
@@ -690,12 +709,13 @@ def compose_yaml(root: Path, config: dict[str, Any], environment: str) -> str:
         "@AGENT_DEPENDS_ON@\n": (
             "" if vault_shared else sections["AGENT_DEPENDS_ON_TEMPLATE"]
         ),
-        "@AGENT_NETWORKS@\n": network_list(vault_shared),
+        "@AGENT_NETWORKS@\n": network_list("internal", vault_shared),
         "@DB_SERVICE@\n": db_service,
         "@APP_MOUNTS@\n": "".join(mounts),
         "@APP_SERVICES@\n": "".join(services),
         "@DATA_VOLUMES@\n": "".join(data_volumes),
         "@SECRET_VOLUMES@": "".join(volumes),
+        "@DB_NETWORK@\n": "" if db_shared else sections["DB_NETWORK_TEMPLATE"],
         "@SHARED_NETWORKS@\n": "".join(shared_networks),
     }
     for placeholder, value in blocks.items():
@@ -715,6 +735,21 @@ def compose_yaml(root: Path, config: dict[str, Any], environment: str) -> str:
     for placeholder, value in replacements.items():
         body = body.replace(placeholder, value)
     return with_generated_banner(body)
+
+
+def app_receives_secrets(app: dict[str, Any]) -> bool:
+    """An app gets a secrets volume when the vault agent renders anything to it."""
+    return app["use_db"] or app["use_secrets"]
+
+
+def depends_on_block(services: list[str]) -> str:
+    if not services:
+        return ""
+    entries = "".join(
+        f"      {service}:\n        condition: service_started\n"
+        for service in services
+    )
+    return "    depends_on:\n" + entries
 
 
 def shared_compose_yaml(config: dict[str, Any], kind: str) -> str:
@@ -792,12 +827,14 @@ def agent_hcl(config: dict[str, Any], environment: str) -> str:
     # or secret/<shared_instance> for a shared db.
     db_path = config["db_shared"] or f"{config['name']}-db-{environment}"
     specs = [("db", db_path, "/run/db-secrets")]
-    for name in config["apps"]:
+    for name, app in config["apps"].items():
         directory = f"/run/secrets/{name}"
-        specs.append((f"{name}-db", db_path, directory))
-        specs.append(
-            (f"{name}-own", f"{config['name']}-{name}-{environment}", directory)
-        )
+        if app["use_db"]:
+            specs.append((f"{name}-db", db_path, directory))
+        if app["use_secrets"]:
+            specs.append(
+                (f"{name}-own", f"{config['name']}-{name}-{environment}", directory)
+            )
     blocks = [
         stanza.replace("@MARKER@", marker)
         .replace("@SECRET_PATH@", secret_path)
@@ -811,11 +848,12 @@ def agent_hcl(config: dict[str, Any], environment: str) -> str:
 
 
 def run_agent_script(config: dict[str, Any], environment: str) -> str:
+    apps = [name for name, app in config["apps"].items() if app_receives_secrets(app)]
     directories = " ".join(
-        ["/run/db-secrets"] + [f"/run/secrets/{name}" for name in config["apps"]]
+        ["/run/db-secrets"] + [f"/run/secrets/{name}" for name in apps]
     )
     chmod_targets = "/run/db-secrets/*"
-    if config["apps"]:
+    if apps:
         chmod_targets += " /run/secrets/*/*"
     text = read_template("vault", "run-openbao-agent.sh")
     text = text.replace("@DIRECTORIES@", directories)
@@ -824,7 +862,11 @@ def run_agent_script(config: dict[str, Any], environment: str) -> str:
 
 
 def init_databases_script(config: dict[str, Any], environment: str) -> str:
-    databases = [f"{config['name']}_{name}_{environment}" for name in config["apps"]]
+    databases = [
+        f"{config['name']}_{name}_{environment}"
+        for name, app in config["apps"].items()
+        if app["use_db"]
+    ]
     if not databases:
         return f"""\
 #!/bin/sh

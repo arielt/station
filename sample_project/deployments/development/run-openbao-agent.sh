@@ -14,7 +14,7 @@ done
 
 # writeToFile opens the destination for rewrite; 0444 files from earlier
 # renders cause "permission denied" on the next template cycle.
-mkdir -p /run/db-secrets /run/secrets/google_sheet_demo /run/secrets/login
+mkdir -p /run/db-secrets /run/secrets/login
 chmod u+w /run/db-secrets/* /run/secrets/*/* 2>/dev/null || true
 
 exec /usr/local/bin/docker-entrypoint.sh agent -config=/openbao/config/agent.hcl

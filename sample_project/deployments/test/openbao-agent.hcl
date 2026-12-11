@@ -26,16 +26,6 @@ template {
 }
 
 template {
-  destination = "/tmp/.rendered-google_sheet_demo-db"
-  contents    = "{{ with secret \"secret/data/shared_db\" }}{{ range $k, $v := .Data.data }}{{ $v | writeToFile (printf \"/run/secrets/google_sheet_demo/%s\" $k) \"\" \"\" \"0644\" }}{{ end }}{{ end }}"
-}
-
-template {
-  destination = "/tmp/.rendered-google_sheet_demo-own"
-  contents    = "{{ with secret \"secret/data/sample_project-google_sheet_demo-test\" }}{{ range $k, $v := .Data.data }}{{ $v | writeToFile (printf \"/run/secrets/google_sheet_demo/%s\" $k) \"\" \"\" \"0644\" }}{{ end }}{{ end }}"
-}
-
-template {
   destination = "/tmp/.rendered-login-db"
   contents    = "{{ with secret \"secret/data/shared_db\" }}{{ range $k, $v := .Data.data }}{{ $v | writeToFile (printf \"/run/secrets/login/%s\" $k) \"\" \"\" \"0644\" }}{{ end }}{{ end }}"
 }

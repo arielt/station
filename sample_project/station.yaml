@@ -6,6 +6,8 @@ apps:
     path: apps/google_sheet_demo
   login:
     path: apps/login
+    use_db: true
+    use_secrets: true
 
 db:
   image: postgres:18
