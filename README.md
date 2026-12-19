@@ -37,7 +37,7 @@ shared_db          postgres  postgres://127.0.0.1:35432
 ```
 
 Configure secrets in the vault, using vault endpoint.
-  - Application secrets: `secret/<project>-<application>-<environment>/<key>`, for applications with `use_secrets: true`. Applications do not access the vault: the vault agent renders every key into a file `/run/secrets/<key>` of the application container, together with the db password for applications with `use_db: true`. See [docs/STATION.md](docs/STATION.md).
+  - Application secrets: `secret/<project>-<application>-<environment>/<key>`, for applications with `use_secrets: true`. Applications do not access the vault: the vault agent renders every key into a file `/run/secrets/<key>` of the application container, together with the db password for applications with `use_db: true`. See [doc/STATION.md](doc/STATION.md).
   - Postgres password: `secret/<project>-db-<environment>/db_password` or `secret/<shared_instance>/db_password` in case of DB shared instance.
 
 Check application endpoints.
