@@ -73,6 +73,12 @@ station destroy all
 ```
 A shared instance still used by a container of another project, or of another environment, is kept and reported.
 
+To drop the database `<project>_<app>_<environment>` of an application, closing its open connections:
+```
+STATION_ENV=development station db drop <app>
+```
+It runs in the project's db container, or in the shared db instance. Only postgres images are supported.
+
 ## Sample station configuration file
 
 Station configuration file station.yaml is placed in the root of the station project. An example is sample_project/station.yaml

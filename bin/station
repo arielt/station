@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import db
+
 ENVIRONMENTS = ("development", "test", "production")
 HOST_PORTS = {
     "development": {"app": 8888, "db": 5432, "vault": 8200},
@@ -34,6 +36,7 @@ usage: station create <path>
        station deploy
        station destroy [all]
        station endpoints
+       station db drop <app>
 
 STATION_ENV selects development, test, or production. The default is development.
 
@@ -42,6 +45,7 @@ STATION_ENV selects development, test, or production. The default is development
   destroy        Remove all project containers, volumes and unused images
   destroy all    Also remove shared db/vault instances and their networks
   endpoints      List endpoints for the current project
+  db drop <app>  Drop the database of an application
 """
 
 
@@ -70,6 +74,9 @@ def main(argv: list[str]) -> int:
         elif command == "endpoints":
             if len(argv) != 2:
                 raise StationError("usage: station endpoints")
+        elif command == "db":
+            if len(argv) != 4 or argv[2] != "drop":
+                raise StationError(db.USAGE)
         else:
             raise StationError(f"unknown command: {command}")
         if command == "create":
@@ -81,9 +88,11 @@ def main(argv: list[str]) -> int:
             return deploy(environment)
         if command == "destroy":
             return destroy(environment, argv[2:] == ["all"])
+        if command == "db":
+            return db.run(load_config(project_root() / "station.yaml"), environment, argv[2:])
         endpoints(environment)
         return 0
-    except StationError as error:
+    except (StationError, db.DbError) as error:
         print(f"station: {error}", file=sys.stderr)
         return 1
 
