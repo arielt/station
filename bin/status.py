@@ -2,16 +2,12 @@
 
 from __future__ import annotations
 
-import subprocess
+from lib import command_output
 
 COLUMNS = ("INSTANCE", "CONTAINER", "STATUS", "CREATED", "ENDPOINTS")
 # Longer content is trimmed; the last column is never trimmed.
 MAX_WIDTHS = (24, 48, 32, 24)
 TAB = 8
-
-
-class StatusError(Exception):
-    """A user-facing station status failure."""
 
 
 def run(instances: list[tuple[str, str, list[str]]]) -> int:
@@ -51,25 +47,11 @@ def format_rows(rows: list[tuple[str, ...]]) -> list[str]:
 def docker_containers() -> dict[str, tuple[str, str]]:
     """Status and creation time ("2 hours ago") of every container, running
     or not, by name."""
-    try:
-        completed = subprocess.run(
-            [
-                "docker",
-                "ps",
-                "--all",
-                "--format",
-                "{{.Names}}\t{{.Status}}\t{{.RunningFor}}",
-            ],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-    except FileNotFoundError as error:
-        raise StatusError("docker is required") from error
-    if completed.returncode != 0:
-        raise StatusError(completed.stderr.strip() or "docker ps failed")
+    output = command_output(
+        ["docker", "ps", "--all", "--format", "{{.Names}}\t{{.Status}}\t{{.RunningFor}}"]
+    )
     containers = {}
-    for line in completed.stdout.splitlines():
+    for line in output.splitlines():
         name, status, created = line.split("\t", 2)
         containers[name] = (status, created)
     return containers

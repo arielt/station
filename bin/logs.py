@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-import subprocess
+from lib import StationError, run_command
 
 USAGE = "usage: station logs <instance> [-f | --follow]"
 FOLLOW_FLAGS = ("-f", "--follow")
-
-
-class LogsError(Exception):
-    """A user-facing station logs failure."""
 
 
 def parse_args(args: list[str]) -> tuple[str, bool]:
@@ -21,11 +17,11 @@ def parse_args(args: list[str]) -> tuple[str, bool]:
         if arg in FOLLOW_FLAGS:
             follow = True
         elif arg.startswith("-"):
-            raise LogsError(f"unknown option: {arg}\n{USAGE}")
+            raise StationError(f"unknown option: {arg}\n{USAGE}")
         else:
             names.append(arg)
     if len(names) != 1:
-        raise LogsError(USAGE)
+        raise StationError(USAGE)
     return names[0], follow
 
 
@@ -35,15 +31,13 @@ def run(targets: dict[str, str], args: list[str]) -> int:
     instance, follow = parse_args(args)
     if instance not in targets:
         known = ", ".join(targets) or "none"
-        raise LogsError(f"unknown instance: {instance} (instances: {known})")
+        raise StationError(f"unknown instance: {instance} (instances: {known})")
     command = ["docker", "logs"]
     if follow:
         command.append("--follow")
     command.append(targets[instance])
     try:
-        return subprocess.run(command, check=False).returncode
-    except FileNotFoundError as error:
-        raise LogsError("docker is required") from error
+        return run_command(command)
     except KeyboardInterrupt:
         # Ctrl-C is how --follow ends.
         return 130

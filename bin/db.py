@@ -2,30 +2,27 @@
 
 from __future__ import annotations
 
-import subprocess
 from typing import Any
+
+from lib import StationError, command_output, run_command
 
 SUPPORTED_IMAGE_TYPES = ("postgres",)
 
 USAGE = "usage: station db drop <app>"
 
 
-class DbError(Exception):
-    """A user-facing station db failure."""
-
-
 def run(config: dict[str, Any], environment: str, args: list[str]) -> int:
     if len(args) == 2 and args[0] == "drop":
         return drop(config, environment, args[1])
-    raise DbError(USAGE)
+    raise StationError(USAGE)
 
 
 def drop(config: dict[str, Any], environment: str, app: str) -> int:
     """Drop the database <project>_<app>_<environment>, closing its connections."""
     if app not in config["apps"]:
-        raise DbError(f"unknown application: {app}")
+        raise StationError(f"unknown application: {app}")
     if not config["db_image"]:
-        raise DbError(f"no db in {environment}")
+        raise StationError(f"no db in {environment}")
     container = db_container(config, environment)
     image_type(container_image(container))
     database = database_name(config, app, environment)
@@ -56,18 +53,11 @@ def database_name(config: dict[str, Any], app: str, environment: str) -> str:
 def container_image(container: str) -> str:
     """Image the container was created from: a shared db keeps the image of the
     project that created it, which may differ from station.yaml."""
-    try:
-        completed = subprocess.run(
-            ["docker", "inspect", "--format", "{{.Config.Image}}", container],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-    except FileNotFoundError as error:
-        raise DbError("docker is required") from error
-    if completed.returncode != 0:
-        raise DbError(f"db container not found: {container}. Run: station deploy")
-    return completed.stdout.strip()
+    output = command_output(
+        ["docker", "inspect", "--format", "{{.Config.Image}}", container],
+        failure=f"db container not found: {container}. Run: station deploy",
+    )
+    return output.strip()
 
 
 def image_type(image: str) -> str:
@@ -76,13 +66,5 @@ def image_type(image: str) -> str:
     name = image.split("@", 1)[0].rsplit("/", 1)[-1].split(":", 1)[0]
     if name not in SUPPORTED_IMAGE_TYPES:
         supported = ", ".join(SUPPORTED_IMAGE_TYPES)
-        raise DbError(f"unsupported db image: {image} (supported: {supported})")
+        raise StationError(f"unsupported db image: {image} (supported: {supported})")
     return name
-
-
-def run_command(command: list[str]) -> int:
-    try:
-        completed = subprocess.run(command, check=False)
-    except FileNotFoundError as error:
-        raise DbError(f"{command[0]} is required") from error
-    return completed.returncode
