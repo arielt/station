@@ -50,13 +50,28 @@ shared_db          postgres  postgres://127.0.0.1:35432
 
 Configure secrets in the vault, using vault endpoint.
   - Application secrets: `secret/<project>-<application>-<environment>/<key>`, for applications with `use_secrets: true`. Applications do not access the vault: the vault agent renders every key into a file `/run/secrets/<key>` of the application container, together with the db password for applications with `use_db: true`. See [doc/STATION.md](doc/STATION.md).
-  - Postgres password: `secret/<project>-db-<environment>/db_password` or `secret/<shared_instance>/db_password` in case of DB shared instance.
+  - Postgres password: `secret/<project>-db-<environment>/db_password` or `secret/<shared_instance>/db_password` in case of a shared db.
 
 Check application endpoints.
 
-## Shared instances
+## Mailer
 
-The db and the vault can be shared by several station projects (and by all environments of a project). Set `shared_instance` in the `db` or `vault` section of station.yaml:
+A [Mailpit](https://mailpit.axllent.org) instance captures the mail sent by the applications, for local development. Define it in the environments that need it:
+```
+environments:
+  development:
+    mailer:
+      image: axllent/mailpit:latest
+```
+Applications get `SMTP_HOST` and `SMTP_PORT`; the captured mail is shown in the web UI listed by `station endpoints`. See [Mailer](doc/STATION.md#mailer).
+
+## Environments
+
+The `environments` section of station.yaml holds environment-specific configuration, merged over the rest of station.yaml: e.g. a mailer only in development, or a db of its own in production. An infra instance (`db`, `vault`, `mailer`, `monitor`) is deployed only where its section is present. `station config` shows the resolved configuration of `STATION_ENV`. See [Environments](doc/STATION.md#environments).
+
+## Shared infra instances
+
+The db, the vault and the mailer can be shared by several station projects (and by all environments of a project). Set `shared_instance` in the `db`, `vault` or `mailer` section of station.yaml:
 ```
 vault:
   image: openbao/openbao:latest
@@ -65,9 +80,9 @@ vault:
 The shared name is used as-is, without project and environment:
   - Container, compose project and docker network: `<shared_instance>`. The network is internal: only projects using the instance join it.
   - Compose file: `deployments/shared/<shared_instance>/docker-compose.yml`. It has no bind mounts, so the instance does not depend on the folder of the project that created it.
-  - Host ports: vault `38200`, db `35432`, in every environment.
+  - Host ports: vault `38200`, db `35432`, mailer `38025` (web UI) and `31025` (SMTP), in every environment.
 
-`station deploy` starts a shared instance if it does not exist, and otherwise leaves it as it is: the first project to create it decides its image.
+`station deploy` starts a shared infra instance if it does not exist, and otherwise leaves it as it is: the first project to create it decides its image.
 
 Secrets in a shared vault keep the usual paths, so projects and environments stay separated.
 
@@ -79,11 +94,11 @@ To remove all project containers, volumes and unused images, run in the project 
 ```
 station destroy
 ```
-Shared instances are kept. To also remove the shared instances of the project, with their volumes and networks:
+Shared infra instances are kept. To also remove the shared infra instances of the project, with their volumes and networks:
 ```
 station destroy all
 ```
-A shared instance still used by a container of another project, or of another environment, is kept and reported.
+A shared infra instance still used by a container of another project, or of another environment, is kept and reported.
 
 To drop the database `<project>_<app>_<environment>` of an application, closing its open connections:
 ```

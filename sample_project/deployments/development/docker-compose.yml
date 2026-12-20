@@ -54,8 +54,11 @@ services:
       - "127.0.0.1:8888:80"
     environment:
       PORT: "80"
+      SMTP_HOST: shared_mailer
+      SMTP_PORT: "1025"
     networks:
       - default
+      - shared_mailer
 
   login:
     container_name: sample_project-login-development
@@ -77,11 +80,14 @@ services:
       PGPORT: "5432"
       PGUSER: postgres
       PGDATABASE: sample_project_login_development
+      SMTP_HOST: shared_mailer
+      SMTP_PORT: "1025"
     volumes:
       - login-secrets:/run/secrets:ro
     networks:
       - default
       - shared_db
+      - shared_mailer
 
 volumes:
   db-secrets:
@@ -102,4 +108,7 @@ networks:
     external: true
   shared_db:
     name: shared_db
+    external: true
+  shared_mailer:
+    name: shared_mailer
     external: true

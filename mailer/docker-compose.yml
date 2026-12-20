@@ -1,0 +1,38 @@
+# Shared mailer: @SHARED_INSTANCE@
+
+name: @SHARED_INSTANCE@
+
+services:
+  mailer:
+    image: @MAILER_IMAGE@
+    container_name: @SHARED_INSTANCE@
+    restart: unless-stopped
+    labels:
+      station.shared: "@SHARED_INSTANCE@"
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    volumes:
+      - mailer-data:/data
+    logging:
+      driver: "json-file"
+      options:
+        max-file: 5
+        max-size: 10m
+    ports:
+      - "127.0.0.1:@MAILER_PORT@:8025"
+      - "127.0.0.1:@SMTP_PORT@:1025"
+    networks:
+      - default
+      - shared
+
+volumes:
+  mailer-data:
+
+networks:
+  shared:
+    name: @SHARED_INSTANCE@
+    internal: true
+    labels:
+      station.shared: "@SHARED_INSTANCE@"

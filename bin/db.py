@@ -24,6 +24,8 @@ def drop(config: dict[str, Any], environment: str, app: str) -> int:
     """Drop the database <project>_<app>_<environment>, closing its connections."""
     if app not in config["apps"]:
         raise DbError(f"unknown application: {app}")
+    if not config["db_image"]:
+        raise DbError(f"no db in {environment}")
     container = db_container(config, environment)
     image_type(container_image(container))
     database = database_name(config, app, environment)

@@ -8,6 +8,17 @@ x-station-monitor:
 
 services:
 @VAULT_SERVICE@
+@AGENT_SERVICE@
+@DB_SERVICE@
+@MAILER_SERVICE@
+@APP_SERVICES@
+@VOLUMES@
+networks:
+  internal:
+    driver: bridge
+@DB_NETWORK@
+@SHARED_NETWORKS@
+@AGENT_TEMPLATE@
   vault-agent:
     image: @VAULT_IMAGE@
     container_name: @PROJECT@-vault-agent-@ENVIRONMENT@
@@ -18,24 +29,13 @@ services:
       VAULT_ADDR: "http://@VAULT_HOST@:8200"
       VAULT_DEV_ROOT_TOKEN_ID: "root"
     volumes:
-      - db-secrets:/run/db-secrets
+@AGENT_DB_MOUNT@
 @APP_MOUNTS@
       - ./openbao-agent.hcl:/openbao/config/agent.hcl:ro
       - ./run-openbao-agent.sh:/openbao/config/run-openbao-agent.sh:ro
     entrypoint: ["/bin/sh", "/openbao/config/run-openbao-agent.sh"]
     networks:
 @AGENT_NETWORKS@
-@DB_SERVICE@
-@APP_SERVICES@
-
-volumes:
-@DATA_VOLUMES@
-@SECRET_VOLUMES@
-networks:
-  internal:
-    driver: bridge
-@DB_NETWORK@
-@SHARED_NETWORKS@
 @VAULT_TEMPLATE@
   vault:
     image: @VAULT_IMAGE@
@@ -107,6 +107,26 @@ networks:
     entrypoint: ["/bin/sh", "/usr/local/bin/init-databases.sh", "--wait"]
     networks:
       - @DB_HOST@
+@MAILER_TEMPLATE@
+
+  mailer:
+    image: @MAILER_IMAGE@
+    container_name: @PROJECT@-mailer-@ENVIRONMENT@
+    restart: unless-stopped
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    volumes:
+      - mailer-data:/data
+    logging:
+      driver: "json-file"
+      options:
+        max-file: 5
+        max-size: 10m
+    ports:
+      - "127.0.0.1:@MAILER_PORT@:8025"
+      - "127.0.0.1:@SMTP_PORT@:1025"
 @MOUNT_TEMPLATE@
       - @APP@-secrets:/run/secrets/@APP@
 @SERVICE_TEMPLATE@
@@ -124,6 +144,7 @@ networks:
     environment:
       PORT: "80"
 @APP_DB_ENVIRONMENT@
+@APP_MAILER_ENVIRONMENT@
 @APP_VOLUMES@
     networks:
 @APP_NETWORKS@
@@ -132,6 +153,9 @@ networks:
       PGPORT: "5432"
       PGUSER: postgres
       PGDATABASE: @DATABASE@
+@APP_MAILER_ENVIRONMENT_TEMPLATE@
+      SMTP_HOST: @MAILER_HOST@
+      SMTP_PORT: "1025"
 @APP_VOLUMES_TEMPLATE@
     volumes:
       - @APP@-secrets:/run/secrets:ro

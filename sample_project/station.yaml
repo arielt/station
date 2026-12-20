@@ -20,3 +20,9 @@ vault:
 monitor:
   agent: false
   hub: false
+
+environments:
+  development:
+    mailer:
+      image: axllent/mailpit:latest
+      shared_instance: shared_mailer

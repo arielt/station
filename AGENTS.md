@@ -26,12 +26,18 @@ sample_project/
 └── station.yaml
 ```
 
+## Terminology
+
+  - App instance: an application of `apps`, one container per environment.
+  - Infra instance: db, vault, mailer, monitor. Serves the app instances; deployed only where station.yaml has its section.
+
 ## Naming conventions
 
   - Project name: lowercase with underscores
   - Folders, source files, packages: lowercase with underscores
   - Container name: ```<project>-<application>-<environment>```
   - DB name: ```<project>_<application>_<environment>```
+  - Mailer container: ```<project>-mailer-<environment>```, or ```<shared_instance>``` for a shared mailer
   - Vault db path: ```<project>-db-<environment>```, or ```<shared_instance>``` for a shared db
   - Vault application path: ```<project>-<application>-<environment>```
-  - Shared instances: the name specified in shared_instance knob will be used as-is.
+  - Shared infra instances: the name specified in shared_instance knob will be used as-is.
