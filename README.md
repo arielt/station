@@ -38,6 +38,21 @@ Each Node.js app runs from its source folder, mounted into the container, instea
 ```
 Without a `dev` script the app runs `http` from the mounted source, without reload. Restart the container after a change to `package.json`, or to run migrations again. `station deploy` switches the apps back to their images.
 
+Show the app and infra instances of the environment, with their containers and endpoints:
+```
+STATION_ENV=development station status
+STATION_ENV=development
+INSTANCE		CONTAINER					STATUS				CREATED		ENDPOINTS
+google_sheet_demo	sample_project-google_sheet_demo-development	Up 15 minutes			15 minutes ago	http://127.0.0.1:8888
+login			sample_project-login-development		Up 15 minutes			15 minutes ago	http://127.0.0.1:8889
+shared_vault		shared_vault					Up 3 days (healthy)		10 days ago	http://127.0.0.1:38200
+shared_vault		sample_project-vault-agent-development		Up 15 minutes			15 minutes ago	-
+shared_db		shared_db					Up 3 days			10 days ago	postgres://127.0.0.1:35432
+shared_db		sample_project-db-init-development		Exited (0) 15 minutes ago	15 minutes ago	-
+shared_mailer		shared_mailer					Up 49 minutes (healthy)		49 minutes ago	http://127.0.0.1:38025, smtp://127.0.0.1:31025
+```
+Columns are aligned with tabs; a long value is trimmed with `…`. STATUS and CREATED come from docker; a container that does not exist is `not created`. The helper containers of the project (`vault-agent`, `db-init`) are listed under their infra instance. `monitor` has no container.
+
 List endpoints:
 ```
 STATION_ENV=development station endpoints
@@ -112,5 +127,7 @@ Station configuration file station.yaml is placed in the root of the station pro
 
 ## TODO
 
-  - add mailer class
+  - separate commands to different scripts
+  - remove endpoints command
+  - implement logs command with -f flag
   - production: pull from the registry: https://oneuptime.com/blog/post/2026-02-08-how-to-use-docker-compose-with-pre-built-images-only/view
