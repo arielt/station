@@ -26,6 +26,18 @@ STATION_ENV=development station deploy
 ```
 `STATION_ENV` is the environment name. If not specified, defaults to `development`.
 
+### Hot reload
+
+To work on Node.js apps (apps with a `package.json`) with hot reload, run in development:
+```
+station deploy watch
+```
+Each Node.js app runs from its source folder, mounted into the container, instead of the source copied into the image; `node_modules` stays in the container. If the app's `package.json` has a `dev` script, it runs instead of `http`, e.g.:
+```
+"dev": "node --watch src/server.js"
+```
+Without a `dev` script the app runs `http` from the mounted source, without reload. Restart the container after a change to `package.json`, or to run migrations again. `station deploy` switches the apps back to their images.
+
 List endpoints:
 ```
 STATION_ENV=development station endpoints
@@ -85,5 +97,5 @@ Station configuration file station.yaml is placed in the root of the station pro
 
 ## TODO
 
-  - hot reload in development environment
+  - add mailer class
   - production: pull from the registry: https://oneuptime.com/blog/post/2026-02-08-how-to-use-docker-compose-with-pre-built-images-only/view

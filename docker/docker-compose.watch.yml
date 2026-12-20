@@ -1,0 +1,10 @@
+# Override for station deploy watch: Node.js apps run from their mounted
+# source, with node_modules in an anonymous volume of the container.
+services:
+@WATCH_SERVICE_TEMPLATE@
+  @APP@:
+    environment:
+      STATION_HOT_RELOAD: "true"
+    volumes:
+      - @APP_MOUNT@
+      - /usr/src/app/node_modules

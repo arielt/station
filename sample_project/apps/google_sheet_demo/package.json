@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "http": "node src/server.js",
+    "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "create": "node -e \"process.exit(0)\"",
     "migrate": "node -e \"process.exit(0)\""

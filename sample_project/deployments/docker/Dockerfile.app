@@ -5,6 +5,7 @@ WORKDIR /usr/src/app
 
 COPY package*.json ./
 COPY . .
-COPY --from=station run-app.sh ./deployments/docker/run-app.sh
+# Outside /usr/src/app, which station deploy watch mounts over.
+COPY --from=station run-app.sh /usr/local/bin/run-app.sh
 
-CMD [ "sh", "./deployments/docker/run-app.sh" ]
+CMD [ "sh", "/usr/local/bin/run-app.sh" ]
