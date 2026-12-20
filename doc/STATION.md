@@ -66,7 +66,7 @@ Every application of an environment with a mailer gets:
 | `SMTP_HOST` | `mailer`, or `<shared_instance>` for a shared mailer |
 | `SMTP_PORT` | `1025` |
 
-No authentication or TLS is required; any credentials are accepted. Host ports, listed by `station endpoints`:
+No authentication or TLS is required; any credentials are accepted. Host ports, listed by `station status`:
 
 | Environment | Web UI | SMTP |
 |---|---|---|

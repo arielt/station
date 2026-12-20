@@ -60,21 +60,11 @@ station logs shared_db -f
 ```
 An infra instance is also accepted by its kind (`db`, `vault`, `mailer`), and the helper containers by `vault-agent` and `db-init`.
 
-List endpoints:
-```
-STATION_ENV=development station endpoints
-STATION_ENV=development
-google_sheet_demo  http      http://127.0.0.1:8888
-login              http      http://127.0.0.1:8889
-shared_vault       http      http://127.0.0.1:38200
-shared_db          postgres  postgres://127.0.0.1:35432
-```
-
 Configure secrets in the vault, using vault endpoint.
   - Application secrets: `secret/<project>-<application>-<environment>/<key>`, for applications with `use_secrets: true`. Applications do not access the vault: the vault agent renders every key into a file `/run/secrets/<key>` of the application container, together with the db password for applications with `use_db: true`. See [doc/STATION.md](doc/STATION.md).
   - Postgres password: `secret/<project>-db-<environment>/db_password` or `secret/<shared_instance>/db_password` in case of a shared db.
 
-Check application endpoints.
+Check the application endpoints with `station status`.
 
 ## Mailer
 
@@ -85,7 +75,7 @@ environments:
     mailer:
       image: axllent/mailpit:latest
 ```
-Applications get `SMTP_HOST` and `SMTP_PORT`; the captured mail is shown in the web UI listed by `station endpoints`. See [Mailer](doc/STATION.md#mailer).
+Applications get `SMTP_HOST` and `SMTP_PORT`; the captured mail is shown in the web UI listed by `station status`. See [Mailer](doc/STATION.md#mailer).
 
 ## Environments
 
@@ -135,5 +125,4 @@ Station configuration file station.yaml is placed in the root of the station pro
 ## TODO
 
   - separate commands to different scripts
-  - remove endpoints command
   - production: pull from the registry: https://oneuptime.com/blog/post/2026-02-08-how-to-use-docker-compose-with-pre-built-images-only/view

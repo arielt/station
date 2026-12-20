@@ -55,7 +55,6 @@ usage: station create <path>
        station destroy [--all]
        station status
        station logs <instance> [-f | --follow]
-       station endpoints
        station config
        station db drop <app>
 
@@ -69,7 +68,6 @@ STATION_ENV selects development, test, or production. The default is development
   destroy --all     Also remove shared infra instances and their networks
   status            List app and infra instances with their containers and endpoints
   logs <instance>   Show the logs of an instance; -f, --follow to follow them
-  endpoints         List endpoints for the current project
   config            Show the configuration of the environment, with defaults
   db drop <app>     Drop the database of an application
 """
@@ -103,9 +101,6 @@ def main(argv: list[str]) -> int:
                 raise StationError("usage: station status")
         elif command == "logs":
             logs.parse_args(argv[2:])
-        elif command == "endpoints":
-            if len(argv) != 2:
-                raise StationError("usage: station endpoints")
         elif command == "config":
             if len(argv) != 2:
                 raise StationError("usage: station config")
@@ -134,14 +129,11 @@ def main(argv: list[str]) -> int:
                 environment,
                 argv[2:],
             )
-        if command == "status":
-            config = load_config(project_root() / "station.yaml", environment)
-            return status.run(instance_containers(config, environment))
         if command == "logs":
             config = load_config(project_root() / "station.yaml", environment)
             return logs.run(log_targets(config, environment), argv[2:])
-        endpoints(environment)
-        return 0
+        config = load_config(project_root() / "station.yaml", environment)
+        return status.run(instance_containers(config, environment))
     except (StationError, db.DbError, status.StatusError, logs.LogsError) as error:
         print(f"station: {error}", file=sys.stderr)
         return 1
@@ -241,21 +233,6 @@ def shared_instances(config: dict[str, Any]) -> list[tuple[str, str]]:
         for kind in ("vault", "db", "mailer")
         if config[f"{kind}_shared"]
     ]
-
-
-def endpoints(environment: str) -> None:
-    config = load_config(project_root() / "station.yaml", environment)
-    rows = endpoint_rows(config, environment)
-    if not rows:
-        print("no endpoints", flush=True)
-        return
-    name_width = max(len(name) for name, _, _ in rows)
-    protocol_width = max(len(protocol) for _, protocol, _ in rows)
-    for name, protocol, url in rows:
-        print(
-            f"{name:<{name_width}}  {protocol:<{protocol_width}}  {terminal_link(url)}",
-            flush=True,
-        )
 
 
 def endpoint_rows(config: dict[str, Any], environment: str) -> list[tuple[str, str, str]]:
