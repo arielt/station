@@ -13,6 +13,7 @@ from lib import (
     compose_string,
     has_project_services,
     run_command,
+    run_compose,
     shared_compose_file,
     shared_instances,
     template_sections,
@@ -38,14 +39,14 @@ def run(root: Path, config: dict[str, Any], environment: str, args: list[str]) -
     if watch and environment != "development":
         raise StationError("station deploy --watch runs only with STATION_ENV=development")
     ensure_sources(root, config)
-    compose_files = ["-f", str(compose_path)]
+    compose_files = [compose_path]
     if watch:
         # Written at deploy time: git apps are cloned only by ensure_sources.
         watch_path = compose_path.with_name("docker-compose.watch.yml")
         watch_yaml = watch_compose_yaml(root, config)
         if watch_yaml:
             write_file(watch_path, watch_yaml)
-            compose_files += ["-f", str(watch_path)]
+            compose_files.append(watch_path)
         else:
             watch_path.unlink(missing_ok=True)
             print("station: no Node.js apps to watch", file=sys.stderr, flush=True)
@@ -56,35 +57,17 @@ def run(root: Path, config: dict[str, Any], environment: str, args: list[str]) -
     if not has_project_services(config):
         print(f"nothing to deploy for {config['name']} ({environment})", flush=True)
         return 0
-    mode = ", watch" if len(compose_files) > 2 else ""
+    mode = ", watch" if len(compose_files) > 1 else ""
     print(f"deploying {config['name']} ({environment}{mode})", flush=True)
-    return run_command(
-        [
-            "docker",
-            "compose",
-            *compose_files,
-            "up",
-            "--detach",
-            "--build",
-            "--remove-orphans",
-        ]
-    )
+    return run_compose(compose_files, "up", "--detach", "--build", "--remove-orphans")
 
 
 def deploy_shared(root: Path, kind: str, shared_instance: str) -> int:
     """Start a shared instance, leaving it alone if it already exists: it may
     have been created by another project."""
     print(f"deploying shared {kind} {shared_instance}", flush=True)
-    return run_command(
-        [
-            "docker",
-            "compose",
-            "-f",
-            str(shared_compose_file(root, shared_instance)),
-            "up",
-            "--detach",
-            "--no-recreate",
-        ]
+    return run_compose(
+        [shared_compose_file(root, shared_instance)], "up", "--detach", "--no-recreate"
     )
 
 

@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from lib import command_output
+from pathlib import Path
+from typing import Any
+
+from lib import StationError, command_output, instance_containers
+
+USAGE = "usage: station status"
 
 COLUMNS = ("INSTANCE", "CONTAINER", "STATUS", "CREATED", "ENDPOINTS")
 # Longer content is trimmed; the last column is never trimmed.
@@ -10,9 +15,16 @@ MAX_WIDTHS = (24, 48, 32, 24)
 TAB = 8
 
 
-def run(instances: list[tuple[str, str, list[str]]]) -> int:
-    """Print one row per container: (instance, container, endpoints) as
+def parse_args(args: list[str]) -> None:
+    if args:
+        raise StationError(USAGE)
+
+
+def run(root: Path, config: dict[str, Any], environment: str, args: list[str]) -> int:
+    """Print one row per container: instance, container and endpoints as
     station expects them, status and creation time as docker reports them."""
+    parse_args(args)
+    instances = instance_containers(config, environment)
     containers = docker_containers()
     rows = [COLUMNS]
     for instance, container, endpoints in instances:

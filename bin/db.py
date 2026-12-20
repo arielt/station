@@ -2,19 +2,25 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
-from lib import StationError, command_output, run_command
+from lib import StationError, command_output, container_name, run_command
 
 SUPPORTED_IMAGE_TYPES = ("postgres",)
 
 USAGE = "usage: station db drop <app>"
 
 
-def run(config: dict[str, Any], environment: str, args: list[str]) -> int:
-    if len(args) == 2 and args[0] == "drop":
-        return drop(config, environment, args[1])
-    raise StationError(USAGE)
+def parse_args(args: list[str]) -> str:
+    """The application of station db drop <app>."""
+    if len(args) != 2 or args[0] != "drop":
+        raise StationError(USAGE)
+    return args[1]
+
+
+def run(root: Path, config: dict[str, Any], environment: str, args: list[str]) -> int:
+    return drop(config, environment, parse_args(args))
 
 
 def drop(config: dict[str, Any], environment: str, app: str) -> int:
@@ -23,7 +29,7 @@ def drop(config: dict[str, Any], environment: str, app: str) -> int:
         raise StationError(f"unknown application: {app}")
     if not config["db_image"]:
         raise StationError(f"no db in {environment}")
-    container = db_container(config, environment)
+    container = container_name(config, environment, "db")
     image_type(container_image(container))
     database = database_name(config, app, environment)
     print(f"dropping database {database} in {container}", flush=True)
@@ -39,11 +45,6 @@ def drop(config: dict[str, Any], environment: str, app: str) -> int:
             f"DROP DATABASE {database} WITH (FORCE)",
         ]
     )
-
-
-def db_container(config: dict[str, Any], environment: str) -> str:
-    """<shared_instance> for a shared db, else <project>-db-<environment>."""
-    return config["db_shared"] or f"{config['name']}-db-{environment}"
 
 
 def database_name(config: dict[str, Any], app: str, environment: str) -> str:

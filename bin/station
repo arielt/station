@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import posixpath
 import re
@@ -12,12 +11,15 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import config as config_command
 import db
 import deploy
 import logs
 import status
 from lib import (
     GENERATED,
+    HOST_PORTS,
+    SHARED_HOST_PORTS,
     StationError,
     app_build_paths,
     app_receives_secrets,
@@ -28,6 +30,7 @@ from lib import (
     needs_vault_agent,
     read_template,
     run_command,
+    run_compose,
     shared_compose_file,
     shared_instances,
     template_sections,
@@ -36,18 +39,6 @@ from lib import (
 )
 
 ENVIRONMENTS = ("development", "test", "production")
-HOST_PORTS = {
-    "development": {"app": 8888, "db": 5432, "vault": 8200, "mailer": 8025, "smtp": 1025},
-    "test": {"app": 18888, "db": 15432, "vault": 18200, "mailer": 18025, "smtp": 11025},
-    "production": {
-        "app": 28888,
-        "db": 25432,
-        "vault": 28200,
-        "mailer": 28025,
-        "smtp": 21025,
-    },
-}
-SHARED_HOST_PORTS = {"db": 35432, "vault": 38200, "mailer": 38025, "smtp": 31025}
 SHARED_LABEL = "station.shared"
 DEFAULT_DB_IMAGE = "postgres:18"
 DEFAULT_VAULT_IMAGE = "openbao/openbao:latest"
@@ -90,64 +81,50 @@ STATION_ENV selects development, test, or production. The default is development
 """
 
 
+# Command modules: parse_args(args) checks the arguments, run(root, config,
+# environment, args) runs the command with the configuration of the environment.
+COMMANDS = {
+    "deploy": deploy,
+    "status": status,
+    "logs": logs,
+    "config": config_command,
+    "db": db,
+}
+DESTROY_USAGE = "usage: station destroy [--all]"
+
+
 def main(argv: list[str]) -> int:
     if len(argv) == 1:
         print(USAGE, file=sys.stderr, end="")
         return 1
-    command = argv[1]
+    command, args = argv[1], argv[2:]
     if command in ("-h", "--help", "help"):
         print(USAGE, end="")
         return 0
     try:
         if command == "create":
-            if len(argv) != 3:
+            if len(args) != 1:
                 raise StationError("usage: station create <path>")
-        elif command == "deploy":
-            deploy.parse_args(argv[2:])
-        elif command == "destroy":
+            create(args[0])
+            return 0
+        if command == "destroy":
             # --all has no short form: it also removes shared infra instances.
-            if argv[2:] not in ([], ["--all"]):
-                raise StationError("usage: station destroy [--all]")
-        elif command == "status":
-            if len(argv) != 2:
-                raise StationError("usage: station status")
-        elif command == "logs":
-            logs.parse_args(argv[2:])
-        elif command == "config":
-            if len(argv) != 2:
-                raise StationError("usage: station config")
-        elif command == "db":
-            if len(argv) != 4 or argv[2] != "drop":
-                raise StationError(db.USAGE)
+            if args not in ([], ["--all"]):
+                raise StationError(DESTROY_USAGE)
+        elif command in COMMANDS:
+            COMMANDS[command].parse_args(args)
         else:
             raise StationError(f"unknown command: {command}")
-        if command == "create":
-            create(argv[2])
-            return 0
         environment = selected_environment()
+        root = project_root()
+        config = load_config(root / "station.yaml", environment)
         if command == "config":
-            # The output stays valid YAML.
-            config = load_config(project_root() / "station.yaml", environment)
-            print(f"# STATION_ENV={environment}\n{config_yaml(config)}", end="")
-            return 0
+            # Its output stays valid YAML: config prints the environment itself.
+            return config_command.run(root, config, environment, args)
         print(f"STATION_ENV={environment}", flush=True)
-        if command == "deploy":
-            root = project_root()
-            config = load_config(root / "station.yaml", environment)
-            return deploy.run(root, config, environment, argv[2:])
         if command == "destroy":
-            return destroy(environment, argv[2:] == ["--all"])
-        if command == "db":
-            return db.run(
-                load_config(project_root() / "station.yaml", environment),
-                environment,
-                argv[2:],
-            )
-        if command == "logs":
-            config = load_config(project_root() / "station.yaml", environment)
-            return logs.run(log_targets(config, environment), argv[2:])
-        config = load_config(project_root() / "station.yaml", environment)
-        return status.run(instance_containers(config, environment))
+            return destroy(root, config, environment, args == ["--all"])
+        return COMMANDS[command].run(root, config, environment, args)
     except StationError as error:
         print(f"station: {error}", file=sys.stderr)
         return 1
@@ -184,119 +161,10 @@ def create(argument: str) -> None:
     print(f"created {display}")
 
 
-def endpoint_rows(config: dict[str, Any], environment: str) -> list[tuple[str, str, str]]:
-    """(instance, protocol, url) of every host port of the environment."""
-    ports = HOST_PORTS[environment]
-    rows = [
-        (name, "http", f"http://127.0.0.1:{ports['app'] + index}")
-        for index, name in enumerate(config["apps"])
-    ]
-    services = [
-        ("vault", "vault", "http"),
-        ("db", "db", "postgres"),
-        ("mailer", "mailer", "http"),
-        ("mailer", "smtp", "smtp"),
-    ]
-    for kind, port_key, protocol in services:
-        if not config[f"{kind}_image"]:
-            continue
-        shared_instance = config[f"{kind}_shared"]
-        port = SHARED_HOST_PORTS[port_key] if shared_instance else ports[port_key]
-        rows.append(
-            (shared_instance or kind, protocol, f"{protocol}://127.0.0.1:{port}")
-        )
-    return rows
-
-
-def log_targets(config: dict[str, Any], environment: str) -> dict[str, str]:
-    """Container of every name station logs accepts: the instance names of
-    station status (main container), the infra instance kinds (db, vault,
-    mailer) and the helper containers (vault-agent, db-init)."""
-    project = config["name"]
-    targets: dict[str, str] = {}
-    for instance, container, _ in instance_containers(config, environment):
-        targets.setdefault(instance, container)
-    for kind in ("vault", "db", "mailer"):
-        if config[f"{kind}_image"]:
-            targets.setdefault(kind, config[f"{kind}_shared"] or f"{project}-{kind}-{environment}")
-    if needs_vault_agent(config):
-        targets["vault-agent"] = f"{project}-vault-agent-{environment}"
-    if config["db_image"] and config["db_shared"]:
-        targets["db-init"] = f"{project}-db-init-{environment}"
-    return targets
-
-
-def instance_containers(
-    config: dict[str, Any], environment: str
-) -> list[tuple[str, str, list[str]]]:
-    """(instance, container, endpoints) of the app and infra instances of the
-    environment. The helper containers of the project (vault-agent, db-init)
-    are listed under their infra instance, without endpoints. monitor has no
-    container."""
-    project = config["name"]
-    urls: dict[str, list[str]] = {}
-    for name, _, url in endpoint_rows(config, environment):
-        urls.setdefault(name, []).append(terminal_link(url))
-
-    def project_container(service: str) -> str:
-        return f"{project}-{service}-{environment}"
-
-    rows = [
-        (name, project_container(name), urls.get(name, [])) for name in config["apps"]
-    ]
-    for kind in ("vault", "db", "mailer"):
-        if not config[f"{kind}_image"]:
-            continue
-        shared_instance = config[f"{kind}_shared"]
-        instance = shared_instance or kind
-        rows.append(
-            (instance, shared_instance or project_container(kind), urls.get(instance, []))
-        )
-        if kind == "vault" and needs_vault_agent(config):
-            rows.append((instance, project_container("vault-agent"), []))
-        if kind == "db" and shared_instance:
-            rows.append((instance, project_container("db-init"), []))
-    return rows
-
-
-def config_yaml(config: dict[str, Any]) -> str:
-    """The resolved configuration of an environment, as station.yaml would
-    state it with every default spelled out."""
-    lines = [
-        f"name: {config['name']}",
-        f"description: {json.dumps(config['description'])}",
-        "",
-        "apps:" if config["apps"] else "apps: {}",
-    ]
-    for name, app in config["apps"].items():
-        lines.append(f"  {name}:")
-        if app["git"]:
-            lines.append(f"    git: {app['git']}")
-        else:
-            lines.append(f"    path: {json.dumps(app['path'])}")
-        for knob in ("use_db", "use_secrets"):
-            lines.append(f"    {knob}: {str(app[knob]).lower()}")
-    for kind in ("db", "vault", "mailer"):
-        if not config[f"{kind}_image"]:
-            continue
-        lines += ["", f"{kind}:", f"  image: {config[f'{kind}_image']}"]
-        if config[f"{kind}_shared"]:
-            lines.append(f"  shared_instance: {config[f'{kind}_shared']}")
-    lines += ["", "monitor:"]
-    lines += [f"  {key}: {str(value).lower()}" for key, value in config["monitor"].items()]
-    return "\n".join(lines) + "\n"
-
-
-def terminal_link(url: str) -> str:
-    if not sys.stdout.isatty():
-        return url
-    return f"\033]8;;{url}\033\\{url}\033]8;;\033\\"
-
-
-def destroy(environment: str, everything: bool) -> int:
+def destroy(
+    root: Path, config: dict[str, Any], environment: str, everything: bool
+) -> int:
     """Remove the project; shared instances only with everything."""
-    root = project_root()
-    config = load_config(root / "station.yaml", environment)
     compose_path = compose_file(root, environment)
     shared = shared_instances(config)
     shared_paths = [shared_compose_file(root, name) for _, name in shared]
@@ -323,18 +191,8 @@ def destroy(environment: str, everything: bool) -> int:
 
 
 def compose_down(path: Path) -> int:
-    return run_command(
-        [
-            "docker",
-            "compose",
-            "-f",
-            str(path),
-            "down",
-            "--volumes",
-            "--rmi",
-            "all",
-            "--remove-orphans",
-        ]
+    return run_compose(
+        [path], "down", "--volumes", "--rmi", "all", "--remove-orphans"
     )
 
 
