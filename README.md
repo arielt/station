@@ -30,7 +30,7 @@ STATION_ENV=development station deploy
 
 To work on Node.js apps (apps with a `package.json`) with hot reload, run in development:
 ```
-station deploy watch
+station deploy --watch
 ```
 Each Node.js app runs from its source folder, mounted into the container, instead of the source copied into the image; `node_modules` stays in the container. If the app's `package.json` has a `dev` script, it runs instead of `http`, e.g.:
 ```
@@ -52,6 +52,13 @@ shared_db		sample_project-db-init-development		Exited (0) 15 minutes ago	15 minu
 shared_mailer		shared_mailer					Up 49 minutes (healthy)		49 minutes ago	http://127.0.0.1:38025, smtp://127.0.0.1:31025
 ```
 Columns are aligned with tabs; a long value is trimmed with `…`. STATUS and CREATED come from docker; a container that does not exist is `not created`. The helper containers of the project (`vault-agent`, `db-init`) are listed under their infra instance. `monitor` has no container.
+
+Show the logs of an instance, by its name in `station status`; `-f` or `--follow` follows them, until Ctrl-C:
+```
+station logs login
+station logs shared_db -f
+```
+An infra instance is also accepted by its kind (`db`, `vault`, `mailer`), and the helper containers by `vault-agent` and `db-init`.
 
 List endpoints:
 ```
@@ -111,7 +118,7 @@ station destroy
 ```
 Shared infra instances are kept. To also remove the shared infra instances of the project, with their volumes and networks:
 ```
-station destroy all
+station destroy --all
 ```
 A shared infra instance still used by a container of another project, or of another environment, is kept and reported.
 
@@ -129,5 +136,4 @@ Station configuration file station.yaml is placed in the root of the station pro
 
   - separate commands to different scripts
   - remove endpoints command
-  - implement logs command with -f flag
   - production: pull from the registry: https://oneuptime.com/blog/post/2026-02-08-how-to-use-docker-compose-with-pre-built-images-only/view

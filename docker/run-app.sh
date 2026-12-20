@@ -1,7 +1,7 @@
 #!/bin/sh
 
 # Watchdog for an app container.
-# STATION_HOT_RELOAD=true (station deploy watch): the app source is mounted,
+# STATION_HOT_RELOAD=true (station deploy --watch): the app source is mounted,
 # and the app runs its dev script, if it has one, instead of http.
 
 has_script() {

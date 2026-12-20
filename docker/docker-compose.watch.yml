@@ -1,4 +1,4 @@
-# Override for station deploy watch: Node.js apps run from their mounted
+# Override for station deploy --watch: Node.js apps run from their mounted
 # source, with node_modules in an anonymous volume of the container.
 services:
 @WATCH_SERVICE_TEMPLATE@
